@@ -4,6 +4,7 @@
   "codeowners": [
     "@poli27"
   ],
+  "categories": ["computers_network.routers_network"],
   "config_flow": true,
   "documentation": "https://github.com/poli27/Magyar-Telekom-hgw-ont",
   "integration_type": "device",
