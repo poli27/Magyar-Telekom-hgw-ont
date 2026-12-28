@@ -1,8 +1,10 @@
+<p align="center"><img src="custom_components/telekom_hgw_ont/brand/icon@2x.png" alt="Magyar Telekom HGW és ONT projekt emblémája" width="124"></p>
+
 # Magyar Telekom HGW és ONT – Home Assistant
 
 [![HACS – hozzáadás](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=poli27&repository=Magyar-Telekom-hgw-ont&category=integration)
 
-**Egy integráció, kilenc modemfajta.** Egyetlen telepítésből több külön modem is felvehető. A Home Assistant helyi hálózatán lekérdezi az adott eszköz saját natív kezelőfelületét; ahol igazolt, beállításokat is módosíthat. Független, magyar nyelvű közösségi projekt, nem hivatalos Telekom termék.
+**Egy integráció, kilenc HGW- és ONT-típus.** Egyetlen telepítésből több külön modem is felvehető. A Home Assistant helyi hálózatán lekérdezi az adott eszköz saját natív kezelőfelületét; ahol igazolt, beállításokat is módosíthat. Független, magyar nyelvű közösségi projekt, nem hivatalos Telekom termék.
 
 ## Támogatott modemek
 
