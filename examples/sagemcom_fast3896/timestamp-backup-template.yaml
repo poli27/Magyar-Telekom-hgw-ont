@@ -1,0 +1,18 @@
+# A configuration.yaml meglévő template: listájához add hozzá a következő blokkot.
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+      - trigger: homeassistant
+        event: start
+    sensor:
+      - name: "Kábelmodem utolsó sikeres frissítése"
+        unique_id: sagemcom_fast3896_last_poll_backup
+        device_class: timestamp
+        state: >
+          {% set ns = namespace(value=none) %}
+          {% for e in integration_entities('sagemcom_fast3896') %}
+            {% if state_attr(e, 'modem_poll_time') == true and has_value(e) %}
+              {% set ns.value = states(e) %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.value if ns.value is not none else (this.state if this is defined and this.state not in ['unknown','unavailable','none',''] else none) }}

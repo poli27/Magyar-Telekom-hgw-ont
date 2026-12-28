@@ -1,0 +1,14 @@
+{
+  "domain": "telekom_hgw_ont",
+  "name": "Magyar Telekom HGW és ONT",
+  "codeowners": [
+    "@poli27"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/poli27/Magyar-Telekom-hgw-ont",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/poli27/Magyar-Telekom-hgw-ont/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

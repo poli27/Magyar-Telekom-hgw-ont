@@ -1,0 +1,333 @@
+"""Configuration flow with explicit certificate approval."""
+from __future__ import annotations
+
+import voluptuous as vol
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
+from homeassistant.core import callback
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
+
+from .api import KaonClient, AuthenticationError, KaonError, MutationUncertain, FormUnavailable, discover_fingerprint, private_ipv4
+from .nat import NatError,valid_rule,valid_dmz,summarize
+from .const import DOMAIN, DEFAULT_HOST, DEFAULT_USERNAME, CONF_FINGERPRINT, CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, CONF_RESET_PENDING
+
+
+class KaonOptionsFlow(OptionsFlow):
+    """Configuration actions never save Wi-Fi passwords into HA entry options."""
+    def __init__(self):
+        self._band=0
+        self._selected_mapping=None
+        self._new_mapping=None
+        self._dmz=None
+        self._field=""
+        self._reconnect_data={}
+        self._reconnect_fingerprint=""
+
+    def _coordinator(self):
+        return getattr(self.config_entry,"runtime_data",None)
+
+    def _data(self):
+        c=self._coordinator()
+        if c is None or not c.last_update_success or self.config_entry.options.get(CONF_RESET_PENDING):
+            return {}
+        return c.data or {}
+
+    async def async_step_init(self,user_input=None) -> ConfigFlowResult:
+        choices=["interval","reconnect"]
+        if not self.config_entry.options.get(CONF_RESET_PENDING):
+            choices += ["wifi_24","wifi_5","reboot","factory_reset"]
+            data=self._data()
+            if data.get("port_forward_available"):choices.append("port_forward")
+            if data.get("dmz_writable"):choices.append("dmz")
+        return self.async_show_menu(step_id="init",menu_options=choices)
+
+    async def async_step_interval(self,user_input=None) -> ConfigFlowResult:
+        if user_input is not None:
+            options=dict(self.config_entry.options)
+            options.update(user_input)
+            return self.async_create_entry(title="",data=options)
+        return self.async_show_form(step_id="interval",data_schema=vol.Schema({
+            vol.Required(CONF_SCAN_INTERVAL,default=self.config_entry.options.get(CONF_SCAN_INTERVAL,DEFAULT_SCAN_INTERVAL)):
+                vol.All(vol.Coerce(int),vol.Range(min=30,max=3600)),
+        }))
+
+    async def async_step_reconnect(self,user_input=None) -> ConfigFlowResult:
+        """Explicit reconfiguration after a factory reset or credential change."""
+        errors={}
+        if user_input is not None:
+            host=user_input[CONF_HOST].strip()
+            username=user_input[CONF_USERNAME].strip()
+            password=user_input[CONF_PASSWORD]
+            if user_input.get("isolated") is not True:
+                errors["base"]="isolation_required"
+            elif not private_ipv4(host) or not username or not password:
+                errors["base"]="invalid_input"
+            else:
+                duplicates=[e for e in self.hass.config_entries.async_entries(DOMAIN)
+                            if e.entry_id!=self.config_entry.entry_id and e.data.get(CONF_HOST)==host]
+                if duplicates:
+                    return self.async_abort(reason="reconnect_duplicate")
+                try:
+                    self._reconnect_fingerprint=await self.hass.async_add_executor_job(discover_fingerprint,host)
+                except KaonError:
+                    errors["base"]="cannot_connect"
+                else:
+                    self._reconnect_data={CONF_HOST:host,CONF_USERNAME:username,CONF_PASSWORD:password,
+                                          CONF_FINGERPRINT:self._reconnect_fingerprint}
+                    if self.config_entry.data.get(CONF_FINGERPRINT) == self._reconnect_fingerprint:
+                        return await self.async_step_reconnect_certificate({"approve":True})
+                    return await self.async_step_reconnect_certificate()
+        return self.async_show_form(step_id="reconnect",data_schema=vol.Schema({
+            vol.Required(CONF_HOST,default=(user_input or {}).get(CONF_HOST,self.config_entry.data[CONF_HOST])):str,
+            vol.Required(CONF_USERNAME,default=(user_input or {}).get(CONF_USERNAME,self.config_entry.data[CONF_USERNAME])):str,
+            vol.Required(CONF_PASSWORD):TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            vol.Required("isolated",default=False):bool,
+        }),errors=errors)
+
+    async def async_step_reconnect_certificate(self,user_input=None) -> ConfigFlowResult:
+        errors={}
+        if user_input is not None:
+            if user_input.get("approve") is not True:
+                errors["base"]="confirm_required"
+            elif not self._reconnect_data:
+                return self.async_abort(reason="reconnect_failed")
+            else:
+                data=self._reconnect_data
+                try:
+                    client=KaonClient(data[CONF_HOST],data[CONF_USERNAME],data[CONF_PASSWORD],data[CONF_FINGERPRINT])
+                    await self.hass.async_add_executor_job(client.poll)
+                except AuthenticationError:
+                    return self.async_abort(reason="reconnect_invalid_auth")
+                except KaonError:
+                    return self.async_abort(reason="reconnect_failed")
+                else:
+                    # Do not enable polling before the explicitly supplied
+                    # credentials and approved pin successfully authenticate.
+                    options=dict(self.config_entry.options)
+                    options.pop(CONF_RESET_PENDING,None)
+                    merged={**self.config_entry.data,**data}
+                    self.hass.config_entries.async_update_entry(self.config_entry,data=merged,options=options)
+                    return self.async_abort(reason="reconnect_success")
+                finally:
+                    self._reconnect_data={}
+                    self._reconnect_fingerprint=""
+        return self.async_show_form(step_id="reconnect_certificate",data_schema=vol.Schema({
+            vol.Required("approve",default=False):bool,
+        }),errors=errors,description_placeholders={"fingerprint":self._reconnect_fingerprint})
+
+    def _prefix(self):
+        return "wifi_24" if self._band==0 else "wifi_5"
+
+    async def async_step_wifi_24(self,user_input=None) -> ConfigFlowResult:
+        self._band=0
+        return await self._choose_wifi("wifi_24",user_input)
+
+    async def async_step_wifi_5(self,user_input=None) -> ConfigFlowResult:
+        self._band=1
+        return await self._choose_wifi("wifi_5",user_input)
+
+    async def _choose_wifi(self,step,user_input):
+        data=self._data()
+        prefix=self._prefix()
+        choices={}
+        if data.get(prefix+"_profile_writable") is True:
+            choices.update({"ssid":"Hálózatnév","password":"Új Wi-Fi jelszó"})
+            if data.get(prefix+"_security_options"):
+                choices["security"]="Titkosítás"
+        if self._band==0 and data.get(prefix+"_steering_writable") is True:
+            choices["steering"]="Band Steering"
+        if not choices:
+            return self.async_abort(reason="wifi_unavailable")
+        if user_input is not None:
+            if user_input.get("setting") not in choices:
+                return self.async_abort(reason="wifi_unavailable")
+            self._field=user_input["setting"]
+            return await self.async_step_wifi_change()
+        return self.async_show_form(step_id=step,data_schema=vol.Schema({
+            vol.Required("setting"):vol.In(choices),
+        }))
+
+    async def async_step_wifi_change(self,user_input=None) -> ConfigFlowResult:
+        data=self._data()
+        prefix=self._prefix()
+        errors={}
+        field=self._field
+        if field in ("ssid","password","security") and data.get(prefix+"_profile_writable") is not True:
+            return self.async_abort(reason="wifi_unavailable")
+        if field=="steering" and (self._band!=0 or data.get(prefix+"_steering_writable") is not True):
+            return self.async_abort(reason="wifi_unavailable")
+        if field=="ssid":
+            value_key=vol.Required("value",default=data.get(prefix+"_ssid") or "")
+            validator=str
+        elif field=="password":
+            value_key=vol.Required("value")
+            validator=TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+        elif field=="security":
+            options=data.get(prefix+"_security_options") or []
+            if not options:
+                return self.async_abort(reason="wifi_unavailable")
+            value_key=vol.Required("value",default=data.get(prefix+"_security_value") if data.get(prefix+"_security_value") in options else options[0])
+            validator=vol.In({v:{"PSK2":"WPA2-Personal (AES)"}.get(v,v) for v in options})
+        elif field=="steering":
+            value_key=vol.Required("value",default=data.get(prefix+"_steering_enabled") is True)
+            validator=bool
+        else:
+            return self.async_abort(reason="wifi_unavailable")
+        if user_input is not None:
+            if user_input.get("ack") is not True:
+                errors["base"]="confirm_required"
+            else:
+                coordinator=self._coordinator()
+                if coordinator is None:
+                    return self.async_abort(reason="wifi_unavailable")
+                try:
+                    await coordinator.async_change_wifi(self._band,field,user_input["value"])
+                except MutationUncertain:
+                    return self.async_abort(reason="wifi_uncertain")
+                except KaonError:
+                    return self.async_abort(reason="wifi_unavailable")
+                return self.async_create_entry(title="",data=dict(self.config_entry.options))
+        return self.async_show_form(step_id="wifi_change",data_schema=vol.Schema({
+            value_key:validator,vol.Required("ack",default=False):bool,
+        }),errors=errors,description_placeholders={
+            "band":"2,4 GHz" if self._band==0 else "5 GHz",
+            "setting":{"ssid":"Hálózatnév","password":"Új jelszó","security":"Titkosítás","steering":"Band Steering"}[field],
+        })
+
+    async def async_step_factory_reset(self,user_input=None) -> ConfigFlowResult:
+        return await self._maintenance("system_reset","factory_reset",user_input)
+
+    async def async_step_reboot(self,user_input=None) -> ConfigFlowResult:
+        return await self._maintenance("system_reboot","reboot",user_input)
+
+    async def _maintenance(self,action,step,user_input):
+        errors={}
+        if self.config_entry.options.get(CONF_RESET_PENDING):
+            return self.async_abort(reason="reset_pending")
+        if user_input is not None:
+            if user_input.get("ack") is not True:
+                errors["base"]="confirm_required"
+            else:
+                c=self._coordinator()
+                if c is None:
+                    return self.async_abort(reason="maintenance_unavailable")
+                try:
+                    result=await c.async_system_action(action,True)
+                except KaonError:
+                    return self.async_abort(reason="maintenance_unavailable")
+                if action=="system_reset":
+                    options=dict(self.config_entry.options)
+                    options[CONF_RESET_PENDING]=True
+                    # Protect future restarts from attempting old credentials.
+                    self.hass.config_entries.async_update_entry(self.config_entry,options=options)
+                return self.async_abort(reason=step+"_"+result)
+        return self.async_show_form(step_id=step,data_schema=vol.Schema({
+            vol.Required("ack",default=False):bool,
+        }),errors=errors,description_placeholders={"host":self.config_entry.data[CONF_HOST]})
+
+    async def async_step_port_forward(self,user_input=None) -> ConfigFlowResult:
+        data=self._data()
+        if data.get("port_forward_available") is not True:
+            return self.async_abort(reason="nat_unavailable")
+        choices=["port_forward_list"]
+        if data.get("port_forward_writable") is True:
+            choices += ["port_forward_add","port_forward_delete"]
+        return self.async_show_menu(step_id="port_forward",menu_options=choices)
+
+    async def async_step_port_forward_list(self,user_input=None) -> ConfigFlowResult:
+        data=self._data()
+        if data.get("port_forward_available") is not True:return self.async_abort(reason="nat_unavailable")
+        if user_input is not None:return await self.async_step_port_forward()
+        rows=data.get("port_forward_rules") or []
+        lines="\n".join(summarize(row) for row in rows) or "—"
+        return self.async_show_form(step_id="port_forward_list",data_schema=vol.Schema({}),
+                                    description_placeholders={"rules":lines[:6000]})
+
+    async def async_step_port_forward_add(self,user_input=None) -> ConfigFlowResult:
+        data=self._data()
+        if data.get("port_forward_writable") is not True:return self.async_abort(reason="nat_unavailable")
+        errors={}
+        if user_input is not None:
+            try:self._new_mapping=valid_rule(user_input,data.get("lan_ipv4"),data.get("lan_mask"))
+            except NatError:errors["base"]="nat_invalid"
+            else:return await self.async_step_port_forward_confirm()
+        return self.async_show_form(step_id="port_forward_add",data_schema=vol.Schema({
+            vol.Required("description"):str,
+            vol.Required("protocol"):vol.In(["TCP","UDP"]),
+            vol.Required("external_port"):vol.All(vol.Coerce(int),vol.Range(min=1,max=65535)),
+            vol.Required("internal_client"):str,
+            vol.Required("internal_port"):vol.All(vol.Coerce(int),vol.Range(min=1,max=65535)),
+        }),errors=errors)
+
+    async def async_step_port_forward_confirm(self,user_input=None) -> ConfigFlowResult:
+        data=self._data();rule=self._new_mapping;errors={}
+        if data.get("port_forward_writable") is not True or not rule:return self.async_abort(reason="nat_unavailable")
+        if user_input is not None:
+            if user_input.get("ack") is not True:errors["base"]="confirm_required"
+            else:
+                c=self._coordinator()
+                if c is None:return self.async_abort(reason="nat_unavailable")
+                try:await c.async_change_port_forward("add",rule)
+                except MutationUncertain:return self.async_abort(reason="nat_uncertain")
+                except KaonError:return self.async_abort(reason="nat_unavailable")
+                return self.async_abort(reason="nat_success")
+        return self.async_show_form(step_id="port_forward_confirm",data_schema=vol.Schema({
+            vol.Required("ack",default=False):bool,
+        }),errors=errors,description_placeholders={"rule":summarize(rule)})
+
+    async def async_step_port_forward_delete(self,user_input=None) -> ConfigFlowResult:
+        data=self._data()
+        if data.get("port_forward_writable") is not True:return self.async_abort(reason="nat_unavailable")
+        rows=data.get("port_forward_rules") or []
+        choices={row["id"]:summarize(row) for row in rows if isinstance(row,dict) and row.get("id") and row.get("origin")=="Static"}
+        if not choices:return self.async_abort(reason="nat_none")
+        if user_input is not None:
+            selected=user_input.get("rule")
+            self._selected_mapping=next((dict(row) for row in rows if row.get("id")==selected),None)
+            if self._selected_mapping is None:return self.async_abort(reason="nat_unavailable")
+            return await self.async_step_port_forward_delete_confirm()
+        return self.async_show_form(step_id="port_forward_delete",data_schema=vol.Schema({vol.Required("rule"):vol.In(choices)}))
+
+    async def async_step_port_forward_delete_confirm(self,user_input=None) -> ConfigFlowResult:
+        data=self._data();rule=self._selected_mapping;errors={}
+        if data.get("port_forward_writable") is not True or not rule:return self.async_abort(reason="nat_unavailable")
+        if user_input is not None:
+            if user_input.get("ack") is not True:errors["base"]="confirm_required"
+            else:
+                c=self._coordinator()
+                if c is None:return self.async_abort(reason="nat_unavailable")
+                try:await c.async_change_port_forward("delete",rule)
+                except MutationUncertain:return self.async_abort(reason="nat_uncertain")
+                except KaonError:return self.async_abort(reason="nat_unavailable")
+                return self.async_abort(reason="nat_success")
+        return self.async_show_form(step_id="port_forward_delete_confirm",data_schema=vol.Schema({
+            vol.Required("ack",default=False):bool,
+        }),errors=errors,description_placeholders={"rule":summarize(rule)})
+
+    async def async_step_dmz(self,user_input=None) -> ConfigFlowResult:
+        data=self._data();errors={}
+        if data.get("dmz_writable") is not True:return self.async_abort(reason="dmz_unavailable")
+        if user_input is not None:
+            try:self._dmz=valid_dmz({"destination":"",**user_input},data.get("lan_ipv4"),data.get("lan_mask"))
+            except NatError:errors["base"]="dmz_invalid"
+            else:return await self.async_step_dmz_confirm()
+        return self.async_show_form(step_id="dmz",data_schema=vol.Schema({
+            vol.Required("enabled",default=False):bool,
+            vol.Optional("destination",default=""):str,
+        }),errors=errors,description_placeholders={"current":"ON" if data.get("dmz_enabled") else "OFF","destination":str(data.get("dmz_destination") or "—")})
+
+    async def async_step_dmz_confirm(self,user_input=None) -> ConfigFlowResult:
+        data=self._data();wanted=self._dmz;errors={}
+        if data.get("dmz_writable") is not True or not wanted:return self.async_abort(reason="dmz_unavailable")
+        if user_input is not None:
+            if user_input.get("ack") is not True:errors["base"]="confirm_required"
+            else:
+                c=self._coordinator()
+                if c is None:return self.async_abort(reason="dmz_unavailable")
+                try:await c.async_change_dmz(wanted,True)
+                except MutationUncertain:return self.async_abort(reason="dmz_uncertain")
+                except KaonError:return self.async_abort(reason="dmz_unavailable")
+                return self.async_abort(reason="dmz_success")
+        return self.async_show_form(step_id="dmz_confirm",data_schema=vol.Schema({
+            vol.Required("ack",default=False):bool,
+        }),errors=errors,description_placeholders={"enabled":"ON" if wanted["enabled"] else "OFF","destination":wanted["destination"] or "—"})

@@ -1,0 +1,1642 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Magyar Telekom gateway and ONT",
+        "description": "Enter the modem's local IP address and admin password. The model is detected where supported; otherwise select the exact model from its label.",
+        "data": {
+          "host": "Modem local IPv4 address",
+          "username": "Admin username",
+          "password": "Admin password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate modem",
+        "description": "Enter current administrator credentials. The saved certificate and device identity cannot change.",
+        "data": {
+          "username": "Admin username",
+          "password": "Admin password"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure modem",
+        "description": "Change the host or credentials; only the originally identified modem is accepted.",
+        "data": {
+          "host": "Modem local IPv4 address",
+          "username": "Admin username",
+          "password": "Admin password",
+          "isolated": "For KAON CG3000/3006, I confirm this IP is the intended modem, not another router."
+        }
+      },
+      "replace_identity": {
+        "title": "Local management identity changed",
+        "description": "Approve only if {host} is the verified modem. New fingerprint: {fingerprint}. Its authenticated device identity is also checked.",
+        "data": {
+          "approve": "Approve the verified new identity"
+        }
+      },
+      "choose_model": {
+        "title": "Select modem model",
+        "description": "The public local interface did not uniquely identify the model. Select the exact model from its label; no login has been attempted.",
+        "data": {
+          "modem_model": "Modem model (automatic)"
+        }
+      },
+      "isolated_modem": {
+        "title": "KAON modem identity",
+        "description": "Some KAON cable modems use the same factory IP as a main router. Verify this address is the intended modem before login.",
+        "data": {
+          "isolated": "For KAON CG3000/3006, I confirm this IP is the intended modem, not another router."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach or verify the modem.",
+      "invalid_auth": "Invalid administrator credentials.",
+      "wrong_model": "The modem does not match the detected or selected model.",
+      "wrong_device": "This is not the originally configured device.",
+      "certificate_changed": "The certificate or native interface identity has changed; reconfigure.",
+      "model_unknown": "Automatic model detection was inconclusive; select the model from its label.",
+      "isolation_required": "Confirm the correct modem address and isolated network.",
+      "confirm_required": "Approval required."
+    },
+    "abort": {
+      "already_configured": "This modem or IP is already configured. Remove the old entry first.",
+      "cannot_connect": "Could not verify the modem.",
+      "invalid_auth": "Invalid administrator credentials.",
+      "wrong_model": "Different modem model.",
+      "wrong_device": "Different device identity.",
+      "certificate_changed": "Certificate changed.",
+      "unique_id_mismatch": "Different device identity."
+    }
+  },
+  "options": {
+    "step": {
+      "sagemcom_fast3896__init": {
+        "title": "Modem settings",
+        "description": "Wi-Fi changes are available only in router mode.",
+        "menu_options": {
+          "sagemcom_fast3896__polling": "Polling and event log",
+          "sagemcom_fast3896__wifi24_ssid": "2.4 GHz – change network name",
+          "sagemcom_fast3896__wifi24_password": "2.4 GHz – change password",
+          "sagemcom_fast3896__wifi5_ssid": "5 GHz – change network name",
+          "sagemcom_fast3896__wifi5_password": "5 GHz – change password",
+          "sagemcom_fast3896__wifi24_security": "2.4 GHz – security",
+          "sagemcom_fast3896__wifi5_security": "5 GHz – security",
+          "sagemcom_fast3896__band_steering": "Band Steering",
+          "sagemcom_fast3896__factory_reset": "Factory reset (erase all settings)",
+          "sagemcom_fast3896__port_forward": "Port forwarding",
+          "sagemcom_fast3896__dmz": "DMZ",
+          "sagemcom_fast3896__guest24_ssid": "Guest Wi-Fi 2.4 GHz name",
+          "sagemcom_fast3896__guest5_ssid": "Guest Wi-Fi 5 GHz name",
+          "sagemcom_fast3896__reconnect": "Reconnect / current credentials"
+        }
+      },
+      "sagemcom_fast3896__polling": {
+        "title": "Options",
+        "data": {
+          "scan_interval": "Polling interval",
+          "read_event_log": "Read the event log"
+        },
+        "data_description": {
+          "scan_interval": "Seconds between reads. Each read logs in and out of the modem.",
+          "read_event_log": "Counts cable failures (T3/T4 timeouts, loss of sync, MDD timeout, CM-STATUS) from the modem's event log."
+        }
+      },
+      "sagemcom_fast3896__wifi24_ssid": {
+        "title": "Wi-Fi 2,4 GHz · network name",
+        "description": "Current network: {current_ssid}. Changing this setting can disconnect Wi-Fi clients; use a wired connection. Synchronized bands may both change. SSID: up to 32 UTF-8 bytes.",
+        "data": {
+          "new_value": "New network name",
+          "confirm": "I confirm that I want to change this setting"
+        }
+      },
+      "sagemcom_fast3896__wifi24_password": {
+        "title": "Wi-Fi 2,4 GHz · password",
+        "description": "Current network: {current_ssid}. Changing this setting can disconnect Wi-Fi clients; use a wired connection. Synchronized bands may both change. WPA2-Personal: 8–63 printable ASCII characters. The password is not saved in Home Assistant or read back.",
+        "data": {
+          "new_value": "New Wi-Fi password",
+          "confirm": "I confirm that I want to change this setting"
+        }
+      },
+      "sagemcom_fast3896__wifi5_ssid": {
+        "title": "Wi-Fi 5 GHz · network name",
+        "description": "Current network: {current_ssid}. Changing this setting can disconnect Wi-Fi clients; use a wired connection. Synchronized bands may both change. SSID: up to 32 UTF-8 bytes.",
+        "data": {
+          "new_value": "New network name",
+          "confirm": "I confirm that I want to change this setting"
+        }
+      },
+      "sagemcom_fast3896__wifi5_password": {
+        "title": "Wi-Fi 5 GHz · password",
+        "description": "Current network: {current_ssid}. Changing this setting can disconnect Wi-Fi clients; use a wired connection. Synchronized bands may both change. WPA2-Personal: 8–63 printable ASCII characters. The password is not saved in Home Assistant or read back.",
+        "data": {
+          "new_value": "New Wi-Fi password",
+          "confirm": "I confirm that I want to change this setting"
+        }
+      },
+      "sagemcom_fast3896__wifi24_security": {
+        "title": "2,4 GHz · Security",
+        "description": "Only advertised Personal modes are offered. Changing security can disconnect Wi-Fi clients; use a wired connection.",
+        "data": {
+          "new_value": "Security mode",
+          "confirm": "I confirm I want to change this setting"
+        }
+      },
+      "sagemcom_fast3896__wifi5_security": {
+        "title": "5 GHz · Security",
+        "description": "Only advertised Personal modes are offered. Changing security can disconnect Wi-Fi clients; use a wired connection.",
+        "data": {
+          "new_value": "Security mode",
+          "confirm": "I confirm I want to change this setting"
+        }
+      },
+      "sagemcom_fast3896__band_steering": {
+        "title": "Band Steering",
+        "description": "Enabling may synchronize the Wi-Fi bands and disconnect clients.",
+        "data": {
+          "new_value": "Band Steering enabled",
+          "confirm": "I confirm I want to change this setting"
+        }
+      },
+      "sagemcom_fast3896__factory_reset": {
+        "title": "Factory reset",
+        "description": "WARNING: This is not a reboot. Custom Wi-Fi, admin and internet settings may be cleared. Internet and telephone connectivity may be interrupted. This cannot be undone.",
+        "data": {
+          "confirm": "I understand that all custom settings will be erased."
+        }
+      },
+      "sagemcom_fast3896__port_forward": {
+        "title": "Port forwarding",
+        "menu_options": {
+          "sagemcom_fast3896__port_forward_list": "View mappings",
+          "sagemcom_fast3896__port_forward_add": "Add mapping",
+          "sagemcom_fast3896__port_forward_delete": "Delete static mapping",
+          "sagemcom_fast3896__port_forward_edit": "Rule name / enable or disable"
+        }
+      },
+      "sagemcom_fast3896__port_forward_list": {
+        "title": "Saved mappings",
+        "description": "{rules}"
+      },
+      "sagemcom_fast3896__port_forward_add": {
+        "title": "New port forwarding rule",
+        "description": "Destination must be another private host in the verified LAN; one TCP or UDP port.",
+        "data": {
+          "description": "Rule name",
+          "protocol": "Protocol",
+          "external_port": "External port",
+          "internal_client": "Internal device IPv4",
+          "internal_port": "Internal port"
+        }
+      },
+      "sagemcom_fast3896__port_forward_confirm": {
+        "title": "Confirm forwarding",
+        "description": "Rule {rule} may expose the local device to the internet. Approve only if intended. Saving configuration does not verify external reachability.",
+        "data": {
+          "ack": "I explicitly request this forwarding rule."
+        }
+      },
+      "sagemcom_fast3896__port_forward_delete": {
+        "title": "Choose static mapping",
+        "data": {
+          "rule": "Mapping"
+        }
+      },
+      "sagemcom_fast3896__port_forward_delete_confirm": {
+        "title": "Confirm removal",
+        "description": "Remove {rule}.",
+        "data": {
+          "ack": "I explicitly request deleting this rule."
+        }
+      },
+      "sagemcom_fast3896__dmz": {
+        "title": "Configure DMZ",
+        "description": "Current state: {current}, destination: {destination}. DMZ may expose the destination device to all incoming internet ports. Only available in verified PPP router mode. Disabled by default; a blank destination is allowed only when disabling.",
+        "data": {
+          "enabled": "Enable DMZ",
+          "destination": "Local device IPv4"
+        }
+      },
+      "sagemcom_fast3896__dmz_confirm": {
+        "title": "Confirm DMZ change",
+        "description": "Requested state: {enabled}, destination: {destination}. WARNING: enabling DMZ may expose the target device to all incoming internet ports. Proceed only if intended. Saving configuration does not verify external reachability.",
+        "data": {
+          "ack": "I explicitly request this DMZ change."
+        }
+      },
+      "sagemcom_fast3896__port_forward_edit": {
+        "title": "Choose mapping",
+        "data": {
+          "rule": "Mapping"
+        }
+      },
+      "sagemcom_fast3896__port_forward_edit_confirm": {
+        "title": "Edit mapping",
+        "description": "{rule}. Enabling may expose the local device to the internet.",
+        "data": {
+          "description": "Rule name",
+          "enabled": "Enabled",
+          "ack": "Confirm change"
+        }
+      },
+      "sagemcom_fast3896__guest24_ssid": {
+        "title": "Guest Wi-Fi 2.4 GHz name",
+        "description": "Current guest SSID: {current_ssid}. Guest isolation remains unchanged. Password and security changes are not verified on this firmware.",
+        "data": {
+          "new_value": "New guest SSID",
+          "confirm": "Confirm change"
+        }
+      },
+      "sagemcom_fast3896__guest5_ssid": {
+        "title": "Guest Wi-Fi 5 GHz name",
+        "description": "Current guest SSID: {current_ssid}. Guest isolation remains unchanged. Password and security changes are not verified on this firmware.",
+        "data": {
+          "new_value": "New guest SSID",
+          "confirm": "Confirm change"
+        }
+      },
+      "technicolor_fga2233__init": {
+        "title": "Technicolor FGA2233 settings",
+        "menu_options": {
+          "technicolor_fga2233__interval": "Refresh interval",
+          "technicolor_fga2233__wifi_24": "Wi-Fi 2.4 GHz",
+          "technicolor_fga2233__wifi_5": "Wi-Fi 5 GHz",
+          "technicolor_fga2233__reboot": "Reboot ONT",
+          "technicolor_fga2233__factory_reset": "Factory reset",
+          "technicolor_fga2233__reconnect": "Reconnect / new login details",
+          "technicolor_fga2233__guest_24": "Guest Wi-Fi 2.4 GHz",
+          "technicolor_fga2233__guest_5": "Guest Wi-Fi 5 GHz"
+        }
+      },
+      "technicolor_fga2233__interval": {
+        "title": "Polling interval",
+        "data": {
+          "scan_interval": "Refresh interval (seconds)"
+        }
+      },
+      "technicolor_fga2233__wifi_24": {
+        "title": "Wi-Fi 2.4 GHz settings",
+        "description": "Select a supported setting. Band Steering combines the 2.4 and 5 GHz profiles.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "technicolor_fga2233__wifi_5": {
+        "title": "Wi-Fi 5 GHz settings",
+        "description": "The independent 5 GHz profile is writable only when Band Steering is disabled.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "technicolor_fga2233__wifi_change": {
+        "title": "Change Wi-Fi setting: {setting}",
+        "description": "{band} — {setting}. Clients may disconnect. A fresh modem form is read and the save is verified. Passwords are never stored as HA entities or options.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm that I want to change this setting."
+        }
+      },
+      "technicolor_fga2233__reboot": {
+        "title": "Reboot ONT",
+        "description": "Rebooting {host} may temporarily disconnect the network and internet. The configuration is retained.",
+        "data": {
+          "ack": "I confirm that I want to reboot this ONT."
+        }
+      },
+      "technicolor_fga2233__factory_reset": {
+        "title": "WARNING: factory reset",
+        "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
+        "data": {
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+        }
+      },
+      "technicolor_fga2233__reconnect": {
+        "title": "Reconnect ONT",
+        "description": "Provide the new or factory administrator credentials. The old password is never prefilled. Polling resumes only after a successful authenticated check.",
+        "data": {
+          "host": "ONT IPv4 address",
+          "username": "Administrator username",
+          "password": "New or factory administrator password"
+        }
+      },
+      "technicolor_fga2233__reconnect_certificate": {
+        "title": "Verify new TLS certificate",
+        "description": "ONT certificate SHA-256 fingerprint: {fingerprint}. Approve only the certificate of your intended device. Polling resumes after verified authentication succeeds.",
+        "data": {
+          "approve": "Approve ONT certificate."
+        }
+      },
+      "technicolor_fga2233__guest_24": {
+        "title": "Guest Wi-Fi 2.4 GHz",
+        "description": "Verified isolated disabled guest profile. Switch, name and password are writable in WPA2 mode only; encryption can be changed between WPA2 and mixed WPA2/WPA3. Passwords are never exposed in HA entities.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "technicolor_fga2233__guest_5": {
+        "title": "Guest Wi-Fi 5 GHz",
+        "description": "Verified isolated disabled guest profile. Switch, name and password are writable in WPA2 mode only; encryption can be changed between WPA2 and mixed WPA2/WPA3. Passwords are never exposed in HA entities.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "technicolor_fga2233__guest_change": {
+        "title": "Guest Wi-Fi: {setting}",
+        "description": "Band: {band}. This change may interrupt Wi-Fi. Use wired access.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm this change."
+        }
+      },
+      "vantiva_fga2235__init": {
+        "title": "Vantiva FGA2235 settings",
+        "menu_options": {
+          "vantiva_fga2235__interval": "Refresh interval",
+          "vantiva_fga2235__wifi_24": "Wi-Fi 2.4 GHz",
+          "vantiva_fga2235__wifi_5": "Wi-Fi 5 GHz",
+          "vantiva_fga2235__reboot": "Reboot ONT",
+          "vantiva_fga2235__factory_reset": "Factory reset",
+          "vantiva_fga2235__reconnect": "Reconnect / new login details",
+          "vantiva_fga2235__guest_24": "Guest Wi-Fi 2.4 GHz",
+          "vantiva_fga2235__guest_5": "Guest Wi-Fi 5 GHz"
+        }
+      },
+      "vantiva_fga2235__interval": {
+        "title": "Polling interval",
+        "data": {
+          "scan_interval": "Refresh interval (seconds)"
+        }
+      },
+      "vantiva_fga2235__wifi_24": {
+        "title": "Wi-Fi 2.4 GHz settings",
+        "description": "Independent main-profile name/password/encryption edits require Band Steering off. Changing Band Steering can automatically change the shared SSID.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "vantiva_fga2235__wifi_5": {
+        "title": "Wi-Fi 5 GHz settings",
+        "description": "Independent main-profile name/password/encryption edits require Band Steering off. Changing Band Steering can automatically change the shared SSID.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "vantiva_fga2235__wifi_change": {
+        "title": "Change Wi-Fi setting: {setting}",
+        "description": "{band} — {setting}. Clients may disconnect. A fresh modem form is read and the save is verified. Passwords are never stored as HA entities or options.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm that I want to change this setting."
+        }
+      },
+      "vantiva_fga2235__reboot": {
+        "title": "Reboot ONT",
+        "description": "Rebooting {host} may temporarily disconnect the network and internet. The configuration is retained.",
+        "data": {
+          "ack": "I confirm that I want to reboot this ONT."
+        }
+      },
+      "vantiva_fga2235__factory_reset": {
+        "title": "WARNING: factory reset",
+        "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
+        "data": {
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+        }
+      },
+      "vantiva_fga2235__reconnect": {
+        "title": "Reconnect ONT",
+        "description": "Provide the new or factory administrator credentials. The old password is never prefilled. Polling resumes only after a successful authenticated check.",
+        "data": {
+          "host": "ONT IPv4 address",
+          "username": "Administrator username",
+          "password": "New or factory administrator password"
+        }
+      },
+      "vantiva_fga2235__reconnect_certificate": {
+        "title": "Verify new TLS certificate",
+        "description": "ONT certificate SHA-256 fingerprint: {fingerprint}. Approve only the certificate of your intended device. Polling resumes after verified authentication succeeds.",
+        "data": {
+          "approve": "Approve ONT certificate."
+        }
+      },
+      "vantiva_fga2235__guest_24": {
+        "title": "Guest Wi-Fi 2.4 GHz",
+        "description": "Verified isolated disabled guest profile. WPA2 or mixed WPA2/WPA3 is required; matching valid key fields are preserved. Passwords never appear in HA entities.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "vantiva_fga2235__guest_5": {
+        "title": "Guest Wi-Fi 5 GHz",
+        "description": "Verified isolated disabled guest profile. WPA2 or mixed WPA2/WPA3 is required; matching valid key fields are preserved. Passwords never appear in HA entities.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "vantiva_fga2235__guest_change": {
+        "title": "Guest Wi-Fi: {setting}",
+        "description": "Band: {band}. This change may interrupt Wi-Fi. Use wired access.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm this change."
+        }
+      },
+      "kaon_cg3000__init": {
+        "title": "KAON CG3000 settings",
+        "menu_options": {
+          "kaon_cg3000__interval": "Refresh interval",
+          "kaon_cg3000__wifi_24": "Wi-Fi 2.4 GHz",
+          "kaon_cg3000__wifi_5": "Wi-Fi 5 GHz",
+          "kaon_cg3000__reboot": "Reboot modem",
+          "kaon_cg3000__factory_reset": "Factory reset",
+          "kaon_cg3000__reconnect": "Reconnect / new login details",
+          "kaon_cg3000__port_forward": "Port forwarding",
+          "kaon_cg3000__dmz": "DMZ"
+        }
+      },
+      "kaon_cg3000__interval": {
+        "title": "Polling interval",
+        "data": {
+          "scan_interval": "Refresh interval (seconds)"
+        }
+      },
+      "kaon_cg3000__wifi_24": {
+        "title": "Wi-Fi 2.4 GHz settings",
+        "description": "Select a supported setting. Band Steering combines the 2.4 and 5 GHz profiles. Only the verified WPA2-Personal (PSK2/AES) mode is supported.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_cg3000__wifi_5": {
+        "title": "Wi-Fi 5 GHz settings",
+        "description": "The independent 5 GHz profile is writable only when Band Steering is disabled.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_cg3000__wifi_change": {
+        "title": "Change Wi-Fi setting: {setting}",
+        "description": "{band} — {setting}. Clients may disconnect. A fresh modem form is read and the save is verified. Passwords are never stored as HA entities or options. With Band Steering active, the network name and new password apply to both bands. The native GUI may rename 2.4 GHz when changing Band Steering. Configure compatible keys/modes separately before enabling it.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm that I want to change this setting."
+        }
+      },
+      "kaon_cg3000__reboot": {
+        "title": "Reboot modem",
+        "description": "Rebooting {host} may temporarily disconnect the network and internet. The configuration is retained.",
+        "data": {
+          "ack": "I confirm that I want to reboot this modem."
+        }
+      },
+      "kaon_cg3000__factory_reset": {
+        "title": "WARNING: factory reset",
+        "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
+        "data": {
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+        }
+      },
+      "kaon_cg3000__reconnect": {
+        "title": "Reconnect modem",
+        "description": "Provide the new or factory administrator credentials. The old password is never prefilled. Polling resumes only after a successful authenticated check.",
+        "data": {
+          "host": "modem IPv4 address",
+          "username": "Administrator username",
+          "password": "New or factory administrator password",
+          "isolated": "I verified this address belongs to the KAON modem, not the main router."
+        }
+      },
+      "kaon_cg3000__reconnect_certificate": {
+        "title": "Verify new TLS certificate",
+        "description": "modem certificate SHA-256 fingerprint: {fingerprint}. Approve only the certificate of your intended device. Polling resumes after verified authentication succeeds.",
+        "data": {
+          "approve": "Approve modem certificate."
+        }
+      },
+      "kaon_cg3000__port_forward": {
+        "title": "Port forwarding",
+        "menu_options": {
+          "kaon_cg3000__port_forward_list": "View mappings",
+          "kaon_cg3000__port_forward_add": "Add mapping",
+          "kaon_cg3000__port_forward_delete": "Delete static mapping"
+        }
+      },
+      "kaon_cg3000__port_forward_list": {
+        "title": "Saved mappings",
+        "description": "{rules}"
+      },
+      "kaon_cg3000__port_forward_add": {
+        "title": "New port forwarding rule",
+        "description": "Destination must be another private IPv4 device on the modem's verified local subnet; one TCP or UDP port.",
+        "data": {
+          "description": "Rule name",
+          "protocol": "Protocol",
+          "external_port": "External port",
+          "internal_client": "Internal device IPv4",
+          "internal_port": "Internal port"
+        }
+      },
+      "kaon_cg3000__port_forward_confirm": {
+        "title": "Confirm forwarding",
+        "description": "Rule {rule} may expose the local device to the internet. Approve only if intended. Saving configuration does not verify external reachability.",
+        "data": {
+          "ack": "I explicitly request this forwarding rule."
+        }
+      },
+      "kaon_cg3000__port_forward_delete": {
+        "title": "Choose static mapping",
+        "data": {
+          "rule": "Mapping"
+        }
+      },
+      "kaon_cg3000__port_forward_delete_confirm": {
+        "title": "Confirm removal",
+        "description": "Remove {rule}.",
+        "data": {
+          "ack": "I explicitly request deleting this rule."
+        }
+      },
+      "kaon_cg3000__dmz": {
+        "title": "Configure DMZ",
+        "description": "DMZ may expose the destination device to all incoming ports. This firmware clears the target IP to disable effective DMZ; only another private host in the actual LAN subnet is valid.",
+        "data": {
+          "enabled": "Enable DMZ",
+          "destination": "Local device IPv4"
+        }
+      },
+      "kaon_cg3000__dmz_confirm": {
+        "title": "Confirm DMZ change",
+        "description": "Requested state: {enabled}, destination: {destination}. WARNING: enabling DMZ may expose the target device to all incoming internet ports. Proceed only if intended. Saving configuration does not verify external reachability.",
+        "data": {
+          "ack": "I explicitly request this DMZ change."
+        }
+      },
+      "kaon_cg3006__init": {
+        "title": "KAON CG3006 settings",
+        "menu_options": {
+          "kaon_cg3006__interval": "Refresh interval",
+          "kaon_cg3006__wifi_24": "Wi-Fi 2.4 GHz",
+          "kaon_cg3006__wifi_5": "Wi-Fi 5 GHz",
+          "kaon_cg3006__reboot": "Reboot modem",
+          "kaon_cg3006__factory_reset": "Factory reset",
+          "kaon_cg3006__reconnect": "Reconnect / new login details"
+        }
+      },
+      "kaon_cg3006__interval": {
+        "title": "Polling interval",
+        "data": {
+          "scan_interval": "Refresh interval (seconds)"
+        }
+      },
+      "kaon_cg3006__wifi_24": {
+        "title": "Wi-Fi 2.4 GHz settings",
+        "description": "Independent 2.4/5 GHz profiles can be edited in router mode only, after disabling Band Steering. WPA2, WPA3 and mixed WPA2/WPA3 modes are supported while preserving the valid password. Steering may rename SSIDs and requires compatible credentials and encryption. Use wired access.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_cg3006__wifi_5": {
+        "title": "Wi-Fi 5 GHz settings",
+        "description": "Independent 2.4/5 GHz profiles can be edited in router mode only, after disabling Band Steering. WPA2, WPA3 and mixed WPA2/WPA3 modes are supported while preserving the valid password. Steering may rename SSIDs and requires compatible credentials and encryption. Use wired access.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_cg3006__wifi_change": {
+        "title": "Change Wi-Fi setting: {setting}",
+        "description": "Independent 2.4/5 GHz profiles can be edited in router mode only, after disabling Band Steering. WPA2, WPA3 and mixed WPA2/WPA3 modes are supported while preserving the valid password. Steering may rename SSIDs and requires compatible credentials and encryption. Use wired access.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm that I want to change this setting."
+        }
+      },
+      "kaon_cg3006__reboot": {
+        "title": "Reboot modem",
+        "description": "Rebooting {host} may temporarily disconnect the network and internet. The configuration is retained.",
+        "data": {
+          "ack": "I confirm that I want to reboot this modem."
+        }
+      },
+      "kaon_cg3006__factory_reset": {
+        "title": "WARNING: factory reset",
+        "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
+        "data": {
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+        }
+      },
+      "kaon_cg3006__reconnect": {
+        "title": "Reconnect modem",
+        "description": "Provide the new or factory administrator credentials. The old password is never prefilled. Polling resumes only after a successful authenticated check.",
+        "data": {
+          "host": "modem IPv4 address",
+          "username": "Administrator username",
+          "password": "New or factory administrator password",
+          "isolated": "I verified this address belongs to the KAON modem, not the main router."
+        }
+      },
+      "kaon_cg3006__reconnect_certificate": {
+        "title": "Verify new TLS certificate",
+        "description": "Matching SHA-256 certificate fingerprint on HTTPS 443 and WSS 8000: {fingerprint}. Approve only your verified isolated modem.",
+        "data": {
+          "approve": "Approve modem certificate."
+        }
+      },
+      "kaon_pg2380g__init": {
+        "title": "KAON PG2380G settings",
+        "menu_options": {
+          "kaon_pg2380g__interval": "Refresh interval",
+          "kaon_pg2380g__wifi_24": "Wi-Fi 2.4 GHz",
+          "kaon_pg2380g__wifi_5": "Wi-Fi 5 GHz",
+          "kaon_pg2380g__reboot": "Reboot modem",
+          "kaon_pg2380g__factory_reset": "Factory reset",
+          "kaon_pg2380g__reconnect": "Reconnect / new login details",
+          "kaon_pg2380g__wifi_6": "Wi-Fi 6 GHz",
+          "kaon_pg2380g__port_forward": "Port forwarding",
+          "kaon_pg2380g__dmz": "DMZ",
+          "kaon_pg2380g__guest_24": "Guest Wi-Fi 2.4 GHz",
+          "kaon_pg2380g__guest_5": "Guest Wi-Fi 5 GHz",
+          "kaon_pg2380g__guest_6": "Guest Wi-Fi 6 GHz"
+        }
+      },
+      "kaon_pg2380g__interval": {
+        "title": "Polling interval",
+        "data": {
+          "scan_interval": "Refresh interval (seconds)"
+        }
+      },
+      "kaon_pg2380g__wifi_24": {
+        "title": "Wi-Fi 2.4 GHz settings",
+        "description": "Independent SSID and verified security may be edited with Band Steering enabled. Password changes require Band Steering off.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_pg2380g__wifi_5": {
+        "title": "Wi-Fi 5 GHz settings",
+        "description": "Independent SSID and verified security may be edited with Band Steering enabled. Password changes require Band Steering off.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_pg2380g__wifi_change": {
+        "title": "Change Wi-Fi setting: {setting}",
+        "description": "Independent profile and main access-point changes require verified PPP router mode and disabled Band Steering. The 6 GHz band supports WPA3-Personal only. Use wired access; Wi-Fi passwords never enter HA entities. Independent SSID/security edits while Band Steering is active may prevent effective roaming. Password changes require Band Steering off.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm that I want to change this setting."
+        }
+      },
+      "kaon_pg2380g__reboot": {
+        "title": "Reboot modem",
+        "description": "Rebooting {host} may temporarily disconnect the network and internet. The configuration is retained.",
+        "data": {
+          "ack": "I confirm that I want to reboot this modem."
+        }
+      },
+      "kaon_pg2380g__factory_reset": {
+        "title": "WARNING: factory reset",
+        "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
+        "data": {
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+        }
+      },
+      "kaon_pg2380g__reconnect": {
+        "title": "Reconnect modem",
+        "description": "Provide the new or factory administrator credentials. The old password is never prefilled. Polling resumes only after a successful authenticated check.",
+        "data": {
+          "host": "modem IPv4 address",
+          "username": "Administrator username",
+          "password": "New or factory administrator password"
+        }
+      },
+      "kaon_pg2380g__reconnect_certificate": {
+        "title": "Verify new TLS certificate",
+        "description": "Modem HTTPS certificate SHA-256 fingerprint: {fingerprint}. Approve only your verified isolated modem.",
+        "data": {
+          "approve": "Approve modem certificate."
+        }
+      },
+      "kaon_pg2380g__wifi_6": {
+        "title": "Wi-Fi 6 GHz settings",
+        "description": "Independent SSID and verified security may be edited with Band Steering enabled. Password changes require Band Steering off.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_pg2380g__port_forward": {
+        "title": "Port forwarding",
+        "menu_options": {
+          "kaon_pg2380g__port_forward_list": "View mappings",
+          "kaon_pg2380g__port_forward_add": "Add mapping",
+          "kaon_pg2380g__port_forward_delete": "Delete static mapping"
+        }
+      },
+      "kaon_pg2380g__port_forward_list": {
+        "title": "Saved mappings",
+        "description": "{rules}"
+      },
+      "kaon_pg2380g__port_forward_add": {
+        "title": "New port forwarding rule",
+        "description": "Destination must be another private IPv4 device on the modem's verified local subnet; one TCP or UDP port.",
+        "data": {
+          "description": "Rule name",
+          "protocol": "Protocol",
+          "external_port": "External port",
+          "internal_client": "Internal device IPv4",
+          "internal_port": "Internal port"
+        }
+      },
+      "kaon_pg2380g__port_forward_confirm": {
+        "title": "Confirm forwarding",
+        "description": "Rule {rule} may expose the local device to the internet. Approve only if intended. Saving configuration does not verify external reachability.",
+        "data": {
+          "ack": "I explicitly request this forwarding rule."
+        }
+      },
+      "kaon_pg2380g__port_forward_delete": {
+        "title": "Choose static mapping",
+        "data": {
+          "rule": "Mapping"
+        }
+      },
+      "kaon_pg2380g__port_forward_delete_confirm": {
+        "title": "Confirm removal",
+        "description": "Remove {rule}.",
+        "data": {
+          "ack": "I explicitly request deleting this rule."
+        }
+      },
+      "kaon_pg2380g__dmz": {
+        "title": "Configure DMZ",
+        "description": "Current state: {current}, destination: {destination}. DMZ may expose the destination device to all incoming internet ports. Only available in verified PPP router mode. Disabled by default; a blank destination is allowed only when disabling.",
+        "data": {
+          "enabled": "Enable DMZ",
+          "destination": "Local device IPv4"
+        }
+      },
+      "kaon_pg2380g__dmz_confirm": {
+        "title": "Confirm DMZ change",
+        "description": "Requested state: {enabled}, destination: {destination}. WARNING: enabling DMZ may expose the target device to all incoming internet ports. Proceed only if intended. Saving configuration does not verify external reachability.",
+        "data": {
+          "ack": "I explicitly request this DMZ change."
+        }
+      },
+      "kaon_pg2380g__guest_24": {
+        "title": "Guest Wi-Fi 2.4 GHz",
+        "description": "Guest Wi-Fi is independent of main profiles and Band Steering. Changes require verified PPP router mode and isolated br-guest profile. 6 GHz uses WPA3 only.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_pg2380g__guest_5": {
+        "title": "Guest Wi-Fi 5 GHz",
+        "description": "Guest Wi-Fi is independent of main profiles and Band Steering. Changes require verified PPP router mode and isolated br-guest profile. 6 GHz uses WPA3 only.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_pg2380g__guest_6": {
+        "title": "Guest Wi-Fi 6 GHz",
+        "description": "Guest Wi-Fi is independent of main profiles and Band Steering. Changes require verified PPP router mode and isolated br-guest profile. 6 GHz uses WPA3 only.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_pg2380g__guest_change": {
+        "title": "Change guest Wi-Fi: {setting}",
+        "description": "Band: {band}. Guest isolation remains enabled. Wired access recommended; passwords never enter HA entities.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm that I want to change this setting."
+        }
+      },
+      "kaon_pg2390g__init": {
+        "title": "KAON PG2390G settings",
+        "menu_options": {
+          "kaon_pg2390g__interval": "Refresh interval",
+          "kaon_pg2390g__wifi_24": "Wi-Fi 2.4 GHz",
+          "kaon_pg2390g__wifi_5": "Wi-Fi 5 GHz",
+          "kaon_pg2390g__reboot": "Reboot modem",
+          "kaon_pg2390g__factory_reset": "Factory reset",
+          "kaon_pg2390g__reconnect": "Reconnect / new login details",
+          "kaon_pg2390g__port_forward": "Port forwarding",
+          "kaon_pg2390g__dmz": "DMZ",
+          "kaon_pg2390g__guest_24": "Guest Wi-Fi 2.4 GHz",
+          "kaon_pg2390g__guest_5": "Guest Wi-Fi 5 GHz"
+        }
+      },
+      "kaon_pg2390g__interval": {
+        "title": "Polling interval",
+        "data": {
+          "scan_interval": "Refresh interval (seconds)"
+        }
+      },
+      "kaon_pg2390g__wifi_24": {
+        "title": "Wi-Fi 2.4 GHz settings",
+        "description": "Independent SSID and verified security may be edited with Band Steering enabled. Password changes require Band Steering off.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_pg2390g__wifi_5": {
+        "title": "Wi-Fi 5 GHz settings",
+        "description": "Independent SSID and verified security may be edited with Band Steering enabled. Password changes require Band Steering off.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_pg2390g__wifi_change": {
+        "title": "Change Wi-Fi setting: {setting}",
+        "description": "EXPERIMENTAL: the lab firmware web interface became unreachable both during changes and spontaneously. The command outcome may be unconfirmed. Use a wired supervised local connection. No automatic mutation retry. Active Band Steering changes the shared 2.4/5 GHz profile. Disable steering for independent networks. No Wi-Fi key in HA entities. Independent SSID/security edits while Band Steering is active may prevent effective roaming. Password changes require Band Steering off.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm that I want to change this setting."
+        }
+      },
+      "kaon_pg2390g__reboot": {
+        "title": "Reboot modem",
+        "description": "Rebooting {host} may temporarily disconnect the network and internet. The configuration is retained. EXPERIMENTAL: the lab firmware web interface became unreachable both during changes and spontaneously. The command outcome may be unconfirmed. Use a wired supervised local connection. No automatic mutation retry.",
+        "data": {
+          "ack": "I confirm that I want to reboot this modem."
+        }
+      },
+      "kaon_pg2390g__factory_reset": {
+        "title": "WARNING: factory reset",
+        "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details. EXPERIMENTAL: the lab firmware web interface became unreachable both during changes and spontaneously. The command outcome may be unconfirmed. Use a wired supervised local connection. No automatic mutation retry.",
+        "data": {
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+        }
+      },
+      "kaon_pg2390g__reconnect": {
+        "title": "Reconnect modem",
+        "description": "Provide the new or factory administrator credentials. The old password is never prefilled. Polling resumes only after a successful authenticated check.",
+        "data": {
+          "host": "modem IPv4 address",
+          "username": "Administrator username",
+          "password": "New or factory administrator password"
+        }
+      },
+      "kaon_pg2390g__reconnect_certificate": {
+        "title": "Verify new TLS certificate",
+        "description": "Modem HTTPS certificate SHA-256 fingerprint: {fingerprint}. Approve only your verified isolated modem.",
+        "data": {
+          "approve": "Approve modem certificate."
+        }
+      },
+      "kaon_pg2390g__port_forward": {
+        "title": "Port forwarding",
+        "menu_options": {
+          "kaon_pg2390g__port_forward_list": "View mappings",
+          "kaon_pg2390g__port_forward_add": "Add mapping",
+          "kaon_pg2390g__port_forward_delete": "Delete static mapping"
+        }
+      },
+      "kaon_pg2390g__port_forward_list": {
+        "title": "Saved mappings",
+        "description": "{rules}"
+      },
+      "kaon_pg2390g__port_forward_add": {
+        "title": "New port forwarding rule",
+        "description": "Destination must be another private IPv4 device on the modem's verified local subnet; one TCP or UDP port.",
+        "data": {
+          "description": "Rule name",
+          "protocol": "Protocol",
+          "external_port": "External port",
+          "internal_client": "Internal device IPv4",
+          "internal_port": "Internal port"
+        }
+      },
+      "kaon_pg2390g__port_forward_confirm": {
+        "title": "Confirm forwarding",
+        "description": "Rule {rule} may expose the local device to the internet. Approve only if intended. Saving configuration does not verify external reachability.",
+        "data": {
+          "ack": "I explicitly request this forwarding rule."
+        }
+      },
+      "kaon_pg2390g__port_forward_delete": {
+        "title": "Choose static mapping",
+        "data": {
+          "rule": "Mapping"
+        }
+      },
+      "kaon_pg2390g__port_forward_delete_confirm": {
+        "title": "Confirm removal",
+        "description": "Remove {rule}.",
+        "data": {
+          "ack": "I explicitly request deleting this rule."
+        }
+      },
+      "kaon_pg2390g__dmz": {
+        "title": "Configure DMZ",
+        "description": "Current state: {current}, destination: {destination}. DMZ may expose the destination device to all incoming internet ports. Only available in verified router mode with a valid local subnet. Disabling retains the previous destination in the modem, but turns DMZ off.",
+        "data": {
+          "enabled": "Enable DMZ",
+          "destination": "Local device IPv4"
+        }
+      },
+      "kaon_pg2390g__dmz_confirm": {
+        "title": "Confirm DMZ change",
+        "description": "Requested state: {enabled}, destination: {destination}. WARNING: enabling DMZ may expose the target device to all incoming internet ports. Proceed only if intended. Saving configuration does not verify external reachability.",
+        "data": {
+          "ack": "I explicitly request this DMZ change."
+        }
+      },
+      "kaon_pg2390g__guest_24": {
+        "title": "Guest Wi-Fi 2.4 GHz",
+        "description": "Guest Wi-Fi is independent of main Band Steering. Only isolated guest networks may be edited in router mode; enabling requires the corresponding main network to be active.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_pg2390g__guest_5": {
+        "title": "Guest Wi-Fi 5 GHz",
+        "description": "Guest Wi-Fi is independent of main Band Steering. Only isolated guest networks may be edited in router mode; enabling requires the corresponding main network to be active.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "kaon_pg2390g__guest_change": {
+        "title": "Change guest Wi-Fi: {setting}",
+        "description": "Band: {band}. Guest isolation remains enabled. Wired access recommended; passwords never enter HA entities.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm that I want to change this setting."
+        }
+      },
+      "sagemcom_fast5670__init": {
+        "title": "Sagemcom F@st 5670 settings",
+        "menu_options": {
+          "sagemcom_fast5670__interval": "Refresh interval",
+          "sagemcom_fast5670__wifi_24": "Wi-Fi 2.4 GHz",
+          "sagemcom_fast5670__wifi_5": "Wi-Fi 5 GHz",
+          "sagemcom_fast5670__reboot": "Reboot modem",
+          "sagemcom_fast5670__factory_reset": "Factory reset",
+          "sagemcom_fast5670__reconnect": "Reconnect / new login details",
+          "sagemcom_fast5670__guest_24": "Guest Wi-Fi 2.4 GHz",
+          "sagemcom_fast5670__guest_5": "Guest Wi-Fi 5 GHz",
+          "sagemcom_fast5670__port_forward": "Port forwarding",
+          "sagemcom_fast5670__dmz": "DMZ"
+        }
+      },
+      "sagemcom_fast5670__interval": {
+        "title": "Polling interval",
+        "data": {
+          "scan_interval": "Refresh interval (seconds)"
+        }
+      },
+      "sagemcom_fast5670__wifi_24": {
+        "title": "Wi-Fi 2.4 GHz settings",
+        "description": "Only verified modem settings may be changed. Wi-Fi can disconnect; use wired access. Passwords are never exposed in HA entities.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "sagemcom_fast5670__wifi_5": {
+        "title": "Wi-Fi 5 GHz settings",
+        "description": "Only verified modem settings may be changed. Wi-Fi can disconnect; use wired access. Passwords are never exposed in HA entities.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "sagemcom_fast5670__wifi_change": {
+        "title": "Change Wi-Fi setting: {setting}",
+        "description": "Only verified modem settings may be changed. Wi-Fi can disconnect; use wired access. Passwords are never exposed in HA entities.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm that I want to change this setting."
+        }
+      },
+      "sagemcom_fast5670__reboot": {
+        "title": "Reboot modem",
+        "description": "Rebooting {host} may temporarily disconnect the network and internet. The configuration is retained.",
+        "data": {
+          "ack": "I confirm that I want to reboot this modem."
+        }
+      },
+      "sagemcom_fast5670__factory_reset": {
+        "title": "WARNING: factory reset",
+        "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
+        "data": {
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+        }
+      },
+      "sagemcom_fast5670__reconnect": {
+        "title": "Reconnect modem",
+        "description": "Enter the local IPv4 address and updated credentials for your modem.",
+        "data": {
+          "host": "modem IPv4 address",
+          "username": "Administrator username",
+          "password": "New or factory administrator password"
+        }
+      },
+      "sagemcom_fast5670__guest_24": {
+        "title": "Guest Wi-Fi 2.4 GHz",
+        "description": "Guest Wi-Fi uses a separate subnet. Name/password and enable controls were verified in WPA2; security mode is read-only.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "sagemcom_fast5670__guest_5": {
+        "title": "Guest Wi-Fi 5 GHz",
+        "description": "Guest Wi-Fi uses a separate subnet. Name/password and enable controls were verified in WPA2; security mode is read-only.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "sagemcom_fast5670__guest_change": {
+        "title": "Change guest Wi-Fi: {setting}",
+        "description": "Band: {band}. The separate guest subnet is preserved; passwords never enter HA entities.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm that I want to change this setting."
+        }
+      },
+      "sagemcom_fast5670__port_forward": {
+        "title": "Port forwarding",
+        "menu_options": {
+          "sagemcom_fast5670__port_forward_list": "View mappings",
+          "sagemcom_fast5670__port_forward_add": "Add mapping",
+          "sagemcom_fast5670__port_forward_delete": "Delete static mapping"
+        }
+      },
+      "sagemcom_fast5670__port_forward_list": {
+        "title": "Saved mappings",
+        "description": "{rules}"
+      },
+      "sagemcom_fast5670__port_forward_add": {
+        "title": "New port forwarding rule",
+        "description": "Destination must be another private IPv4 host on the verified LAN. Single TCP port. UDP writes are not verified on this firmware.",
+        "data": {
+          "description": "Rule name",
+          "protocol": "Protocol",
+          "external_port": "External port",
+          "internal_client": "Internal device IPv4",
+          "internal_port": "Internal port"
+        }
+      },
+      "sagemcom_fast5670__port_forward_confirm": {
+        "title": "Confirm forwarding",
+        "description": "Rule {rule} may expose the local device to the internet. Approve only if intended. Saving configuration does not verify external reachability.",
+        "data": {
+          "ack": "I explicitly request this forwarding rule."
+        }
+      },
+      "sagemcom_fast5670__port_forward_delete": {
+        "title": "Choose static mapping",
+        "data": {
+          "rule": "Mapping"
+        }
+      },
+      "sagemcom_fast5670__port_forward_delete_confirm": {
+        "title": "Confirm removal",
+        "description": "Remove {rule}.",
+        "data": {
+          "ack": "I explicitly request deleting this rule."
+        }
+      },
+      "sagemcom_fast5670__dmz": {
+        "title": "Configure DMZ",
+        "description": "Current state: {current}, destination: {destination}. DMZ may expose the destination device to all incoming internet ports. Only available in verified PPP router mode. Disabled by default; a blank destination is allowed only when disabling.",
+        "data": {
+          "enabled": "Enable DMZ",
+          "destination": "Local device IPv4"
+        }
+      },
+      "sagemcom_fast5670__dmz_confirm": {
+        "title": "Confirm DMZ change",
+        "description": "Requested state: {enabled}, destination: {destination}. WARNING: enabling DMZ may expose the target device to all incoming internet ports. Proceed only if intended. Saving configuration does not verify external reachability.",
+        "data": {
+          "ack": "I explicitly request this DMZ change."
+        }
+      },
+      "sagemcom_fast5655v2__init": {
+        "title": "Sagemcom F@st 5655v2 settings",
+        "menu_options": {
+          "sagemcom_fast5655v2__interval": "Refresh interval",
+          "sagemcom_fast5655v2__wifi_24": "Wi-Fi 2.4 GHz",
+          "sagemcom_fast5655v2__wifi_5": "Wi-Fi 5 GHz",
+          "sagemcom_fast5655v2__reboot": "Reboot modem",
+          "sagemcom_fast5655v2__factory_reset": "Factory reset",
+          "sagemcom_fast5655v2__reconnect": "Reconnect / new login details",
+          "sagemcom_fast5655v2__guest_24": "Guest Wi-Fi 2.4 GHz",
+          "sagemcom_fast5655v2__guest_5": "Guest Wi-Fi 5 GHz",
+          "sagemcom_fast5655v2__port_forward": "Port forwarding",
+          "sagemcom_fast5655v2__dmz": "DMZ"
+        }
+      },
+      "sagemcom_fast5655v2__interval": {
+        "title": "Polling interval",
+        "data": {
+          "scan_interval": "Refresh interval (seconds)"
+        }
+      },
+      "sagemcom_fast5655v2__wifi_24": {
+        "title": "Wi-Fi 2.4 GHz settings",
+        "description": "Only verified modem settings may be changed. Wi-Fi can disconnect; use wired access. Passwords are never exposed in HA entities.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "sagemcom_fast5655v2__wifi_5": {
+        "title": "Wi-Fi 5 GHz settings",
+        "description": "Only verified modem settings may be changed. Wi-Fi can disconnect; use wired access. Passwords are never exposed in HA entities.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "sagemcom_fast5655v2__wifi_change": {
+        "title": "Change Wi-Fi setting: {setting}",
+        "description": "Only verified modem settings may be changed. Wi-Fi can disconnect; use wired access. Passwords are never exposed in HA entities. Band Steering stays enabled when editing a band separately; different SSIDs or security modes can prevent effective steering. WPA/WPA2 is legacy and weaker; WPA2 is recommended.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm that I want to change this setting."
+        }
+      },
+      "sagemcom_fast5655v2__reboot": {
+        "title": "Reboot modem",
+        "description": "Rebooting {host} may temporarily disconnect the network and internet. The configuration is retained.",
+        "data": {
+          "ack": "I confirm that I want to reboot this modem."
+        }
+      },
+      "sagemcom_fast5655v2__factory_reset": {
+        "title": "WARNING: factory reset",
+        "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
+        "data": {
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+        }
+      },
+      "sagemcom_fast5655v2__reconnect": {
+        "title": "Reconnect modem",
+        "description": "Enter the local IPv4 address and updated credentials for your modem.",
+        "data": {
+          "host": "modem IPv4 address",
+          "username": "Administrator username",
+          "password": "New or factory administrator password"
+        }
+      },
+      "sagemcom_fast5655v2__guest_24": {
+        "title": "Guest Wi-Fi 2.4 GHz",
+        "description": "Edit the disabled, isolated WPA2 guest network name and password. Each guest band has a separate switch. Security mode is read-only.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "sagemcom_fast5655v2__guest_5": {
+        "title": "Guest Wi-Fi 5 GHz",
+        "description": "Edit the disabled, isolated WPA2 guest network name and password. Each guest band has a separate switch. Security mode is read-only.",
+        "data": {
+          "setting": "Setting"
+        }
+      },
+      "sagemcom_fast5655v2__guest_change": {
+        "title": "Change guest Wi-Fi: {setting}",
+        "description": "Band: {band}. The guest profile may only be edited while disabled and isolated. Passwords are never exposed in HA entities.",
+        "data": {
+          "value": "New value",
+          "ack": "I confirm that I want to change this setting."
+        }
+      },
+      "sagemcom_fast5655v2__port_forward": {
+        "title": "Port forwarding",
+        "menu_options": {
+          "sagemcom_fast5655v2__port_forward_list": "View mappings",
+          "sagemcom_fast5655v2__port_forward_add": "Add mapping",
+          "sagemcom_fast5655v2__port_forward_delete": "Delete static mapping",
+          "sagemcom_fast5655v2__port_forward_edit": "Rule name / enable or disable"
+        }
+      },
+      "sagemcom_fast5655v2__port_forward_list": {
+        "title": "Saved mappings",
+        "description": "{rules}"
+      },
+      "sagemcom_fast5655v2__port_forward_add": {
+        "title": "New port forwarding rule",
+        "description": "Destination must be another private host in the verified LAN; one TCP or UDP port.",
+        "data": {
+          "description": "Rule name",
+          "protocol": "Protocol",
+          "external_port": "External port",
+          "internal_client": "Internal device IPv4",
+          "internal_port": "Internal port"
+        }
+      },
+      "sagemcom_fast5655v2__port_forward_confirm": {
+        "title": "Confirm forwarding",
+        "description": "Rule {rule} may expose the local device to the internet. Approve only if intended. Saving configuration does not verify external reachability.",
+        "data": {
+          "ack": "I explicitly request this forwarding rule."
+        }
+      },
+      "sagemcom_fast5655v2__port_forward_delete": {
+        "title": "Choose static mapping",
+        "data": {
+          "rule": "Mapping"
+        }
+      },
+      "sagemcom_fast5655v2__port_forward_delete_confirm": {
+        "title": "Confirm removal",
+        "description": "Remove {rule}.",
+        "data": {
+          "ack": "I explicitly request deleting this rule."
+        }
+      },
+      "sagemcom_fast5655v2__dmz": {
+        "title": "Configure DMZ",
+        "description": "Current state: {current}, destination: {destination}. DMZ may expose the destination device to all incoming internet ports. Only available in verified PPP router mode. Disabled by default; a blank destination is allowed only when disabling.",
+        "data": {
+          "enabled": "Enable DMZ",
+          "destination": "Local device IPv4"
+        }
+      },
+      "sagemcom_fast5655v2__dmz_confirm": {
+        "title": "Confirm DMZ change",
+        "description": "Requested state: {enabled}, destination: {destination}. WARNING: enabling DMZ may expose the target device to all incoming internet ports. Proceed only if intended. Saving configuration does not verify external reachability.",
+        "data": {
+          "ack": "I explicitly request this DMZ change."
+        }
+      },
+      "sagemcom_fast5655v2__port_forward_edit": {
+        "title": "Choose mapping",
+        "data": {
+          "rule": "Mapping"
+        }
+      },
+      "sagemcom_fast5655v2__port_forward_edit_confirm": {
+        "title": "Edit mapping",
+        "description": "{rule}. Enabling may expose the local device to the internet.",
+        "data": {
+          "description": "Rule name",
+          "enabled": "Enabled",
+          "ack": "Confirm change"
+        }
+      },
+      "sagemcom_fast5670__reconnect_http_approval": {
+        "title": "Local management identity changed",
+        "description": "Verified new interface identity: {identity}. Approve only for your own modem.",
+        "data": {
+          "approve": "Approve the verified new identity"
+        }
+      },
+      "sagemcom_fast5655v2__reconnect_http_approval": {
+        "title": "Local management identity changed",
+        "description": "Verified new interface identity: {identity}. Approve only for your own modem.",
+        "data": {
+          "approve": "Approve the verified new identity"
+        }
+      },
+      "sagemcom_fast3896__reconnect": {
+        "title": "Reconnect modem",
+        "data": {
+          "host": "Modem local IP",
+          "username": "Admin username",
+          "password": "Admin password"
+        }
+      },
+      "sagemcom_fast3896__reconnect_certificate": {
+        "title": "New certificate",
+        "description": "Approve only the verified modem's certificate: {fingerprint}",
+        "data": {
+          "approve": "Approve"
+        }
+      }
+    },
+    "error": {
+      "sagemcom_fast3896__wifi_confirm": "Confirm the change to proceed.",
+      "sagemcom_fast3896__wifi_invalid_value": "Invalid network name or password.",
+      "sagemcom_fast3896__wifi_rejected": "The modem rejected the change.",
+      "sagemcom_fast3896__wifi_security_mode": "Password changes are currently supported only for WPA2-Personal.",
+      "sagemcom_fast3896__wifi_unavailable": "Modem or selected Wi-Fi band unavailable.",
+      "sagemcom_fast3896__factory_confirm": "Factory reset requires confirmation.",
+      "sagemcom_fast3896__confirm_required": "Approval required.",
+      "sagemcom_fast3896__nat_invalid": "Invalid rule details or destination not in local subnet.",
+      "sagemcom_fast3896__dmz_invalid": "Invalid destination. Only another private IPv4 host on the local subnet is allowed.",
+      "technicolor_fga2233__confirm_required": "Check the confirmation box before continuing.",
+      "technicolor_fga2233__invalid_input": "A local IPv4 and login details are required.",
+      "technicolor_fga2233__cannot_connect": "Unable to reach the ONT.",
+      "vantiva_fga2235__confirm_required": "Check the confirmation box before continuing.",
+      "vantiva_fga2235__invalid_input": "A local IPv4 and login details are required.",
+      "vantiva_fga2235__cannot_connect": "Unable to reach the ONT.",
+      "kaon_cg3000__confirm_required": "Check the confirmation box before continuing.",
+      "kaon_cg3000__invalid_input": "A local IPv4 and login details are required.",
+      "kaon_cg3000__cannot_connect": "Unable to reach the modem.",
+      "kaon_cg3000__isolation_required": "Confirm the isolated and verified modem before connecting.",
+      "kaon_cg3000__nat_invalid": "Invalid rule details or destination not in local subnet.",
+      "kaon_cg3000__dmz_invalid": "Invalid destination. Only another private IPv4 host on the local subnet is allowed.",
+      "kaon_cg3006__confirm_required": "Check the confirmation box before continuing.",
+      "kaon_cg3006__invalid_input": "A local IPv4 and login details are required.",
+      "kaon_cg3006__cannot_connect": "Unable to reach the modem.",
+      "kaon_cg3006__isolation_required": "Confirm the isolated and verified modem before connecting.",
+      "kaon_pg2380g__confirm_required": "Check the confirmation box before continuing.",
+      "kaon_pg2380g__invalid_input": "A local IPv4 and login details are required.",
+      "kaon_pg2380g__cannot_connect": "Unable to reach the modem.",
+      "kaon_pg2380g__isolation_required": "Confirm the isolated and verified modem before connecting.",
+      "kaon_pg2380g__nat_invalid": "Invalid rule details or destination not in local subnet.",
+      "kaon_pg2380g__dmz_invalid": "Invalid destination. Only another private IPv4 host on the local subnet is allowed.",
+      "kaon_pg2390g__confirm_required": "Check the confirmation box before continuing.",
+      "kaon_pg2390g__invalid_input": "A local IPv4 and login details are required.",
+      "kaon_pg2390g__cannot_connect": "Unable to reach the modem.",
+      "kaon_pg2390g__isolation_required": "Confirm the isolated and verified modem before connecting.",
+      "kaon_pg2390g__nat_invalid": "Invalid rule details or destination not in local subnet.",
+      "kaon_pg2390g__dmz_invalid": "Invalid destination. Only another private IPv4 host on the local subnet is allowed.",
+      "sagemcom_fast5670__confirm_required": "Check the confirmation box before continuing.",
+      "sagemcom_fast5670__invalid_input": "A local IPv4 and login details are required.",
+      "sagemcom_fast5670__cannot_connect": "Unable to reach the modem.",
+      "sagemcom_fast5670__isolation_required": "Confirm the isolated and verified modem before connecting.",
+      "sagemcom_fast5670__nat_invalid": "Invalid rule details or destination not in local subnet.",
+      "sagemcom_fast5670__dmz_invalid": "Invalid destination. Only another private IPv4 host on the local subnet is allowed.",
+      "sagemcom_fast5655v2__confirm_required": "Check the confirmation box before continuing.",
+      "sagemcom_fast5655v2__invalid_input": "A local IPv4 and login details are required.",
+      "sagemcom_fast5655v2__cannot_connect": "Unable to reach the modem.",
+      "sagemcom_fast5655v2__isolation_required": "Confirm the isolated and verified modem before connecting.",
+      "sagemcom_fast5655v2__nat_invalid": "Invalid rule details or destination not in local subnet.",
+      "sagemcom_fast5655v2__dmz_invalid": "Invalid destination. Only another private IPv4 host on the local subnet is allowed."
+    },
+    "abort": {
+      "sagemcom_fast3896__wifi_router_only": "Wi-Fi settings are available only in verified router mode. Nothing changed in bridge mode.",
+      "sagemcom_fast3896__wifi_ssid_applied": "The modem confirmed the new network name.",
+      "sagemcom_fast3896__wifi_password_acknowledged": "The modem acknowledged the password change. Verify connectivity with your new password.",
+      "sagemcom_fast3896__wifi_uncertain": "Unable to confirm the result. Check the modem or new Wi-Fi settings; do not retry automatically.",
+      "sagemcom_fast3896__factory_acknowledged": "The modem acknowledged the reset. Wait for reboot and re-enter credentials if needed.",
+      "sagemcom_fast3896__factory_uncertain": "Reset result uncertain. Wait and check the modem; do not retry automatically.",
+      "sagemcom_fast3896__factory_unavailable": "Modem unavailable or stale. Reset not initiated.",
+      "sagemcom_fast3896__factory_unsupported": "Telekom F@st 3896 firmware not verified. Reset blocked.",
+      "sagemcom_fast3896__wifi_advanced_unavailable": "The modem did not provide an unambiguous supported setting.",
+      "sagemcom_fast3896__wifi_advanced_applied": "The modem confirmed the change.",
+      "sagemcom_fast3896__nat_unavailable": "Mapping unavailable, unverified, conflicting or changed; no retry.",
+      "sagemcom_fast3896__nat_uncertain": "Outcome uncertain; inspect modem rules and do not automatically retry.",
+      "sagemcom_fast3896__nat_none": "No deletable static mappings.",
+      "sagemcom_fast3896__nat_success": "Verified in modem configuration. External reachability was not tested.",
+      "sagemcom_fast3896__dmz_unavailable": "DMZ unavailable or destination/mode not verified.",
+      "sagemcom_fast3896__dmz_uncertain": "DMZ save uncertain. Check the modem; do not retry automatically.",
+      "sagemcom_fast3896__dmz_success": "DMZ state verified in the modem configuration. External reachability was not tested.",
+      "sagemcom_fast3896__guest_unavailable": "Guest profile unavailable or isolation cannot be verified.",
+      "technicolor_fga2233__wifi_unavailable": "The verified editable setting is not available, or the ONT cannot be reached. 5 GHz cannot be changed independently while Band Steering is active.",
+      "technicolor_fga2233__wifi_uncertain": "The outcome of the save is uncertain. Check the modem; never retry the save automatically.",
+      "technicolor_fga2233__maintenance_unavailable": "The verified maintenance control is not available or the ONT cannot be reached. No new command was sent.",
+      "technicolor_fga2233__factory_reset_accepted": "The ONT acknowledged factory reset. Wait for it to reboot. HA stops polling with old credentials; choose Reconnect after checking the device.",
+      "technicolor_fga2233__factory_reset_uncertain": "Factory reset result is uncertain. Wait; do not retry automatically. HA stopped polling with old credentials.",
+      "technicolor_fga2233__reboot_accepted": "The ONT accepted reboot. Wait for it to restart.",
+      "technicolor_fga2233__reboot_uncertain": "The reboot result is uncertain. Wait and check connectivity; never retry automatically.",
+      "technicolor_fga2233__reset_pending": "Polling is paused after factory reset. Check the device, then choose Reconnect.",
+      "technicolor_fga2233__reconnect_success": "The device is reachable with the new credentials. Polling resumes.",
+      "technicolor_fga2233__reconnect_failed": "Unable to connect or authenticate. Existing credentials and polling state are unchanged.",
+      "technicolor_fga2233__reconnect_invalid_auth": "The new administrator credentials are invalid. Existing settings are unchanged.",
+      "technicolor_fga2233__reconnect_duplicate": "Another ONT entry already uses this address.",
+      "vantiva_fga2235__wifi_unavailable": "The verified editable setting is not available, or the ONT cannot be reached. 5 GHz cannot be changed independently while Band Steering is active.",
+      "vantiva_fga2235__wifi_uncertain": "The outcome of the save is uncertain. Check the modem; never retry the save automatically.",
+      "vantiva_fga2235__maintenance_unavailable": "The verified maintenance control is not available or the ONT cannot be reached. No new command was sent.",
+      "vantiva_fga2235__factory_reset_accepted": "The ONT acknowledged factory reset. Wait for it to reboot. HA stops polling with old credentials; choose Reconnect after checking the device.",
+      "vantiva_fga2235__factory_reset_uncertain": "Factory reset result is uncertain. Wait; do not retry automatically. HA stopped polling with old credentials.",
+      "vantiva_fga2235__reboot_accepted": "The ONT accepted reboot. Wait for it to restart.",
+      "vantiva_fga2235__reboot_uncertain": "The reboot result is uncertain. Wait and check connectivity; never retry automatically.",
+      "vantiva_fga2235__reset_pending": "Polling is paused after factory reset. Check the device, then choose Reconnect.",
+      "vantiva_fga2235__reconnect_success": "The device is reachable with the new credentials. Polling resumes.",
+      "vantiva_fga2235__reconnect_failed": "Unable to connect or authenticate. Existing credentials and polling state are unchanged.",
+      "vantiva_fga2235__reconnect_invalid_auth": "The new administrator credentials are invalid. Existing settings are unchanged.",
+      "vantiva_fga2235__reconnect_duplicate": "Another ONT entry already uses this address.",
+      "kaon_cg3000__wifi_unavailable": "The verified editable setting is not available, or the modem cannot be reached. 5 GHz cannot be changed independently while Band Steering is active.",
+      "kaon_cg3000__wifi_uncertain": "The outcome of the save is uncertain. Check the modem; never retry the save automatically.",
+      "kaon_cg3000__maintenance_unavailable": "The verified maintenance control is not available or the modem cannot be reached. No new command was sent.",
+      "kaon_cg3000__factory_reset_accepted": "The modem acknowledged factory reset. Wait for it to reboot. HA stops polling with old credentials; choose Reconnect after checking the device.",
+      "kaon_cg3000__factory_reset_uncertain": "Factory reset result is uncertain. Wait; do not retry automatically. HA stopped polling with old credentials.",
+      "kaon_cg3000__reboot_accepted": "The modem accepted reboot. Wait for it to restart.",
+      "kaon_cg3000__reboot_uncertain": "The reboot result is uncertain. Wait and check connectivity; never retry automatically.",
+      "kaon_cg3000__reset_pending": "Polling is paused after factory reset. Check the device, then choose Reconnect.",
+      "kaon_cg3000__reconnect_success": "The device is reachable with the new credentials. Polling resumes.",
+      "kaon_cg3000__reconnect_failed": "Unable to connect or authenticate. Existing credentials and polling state are unchanged.",
+      "kaon_cg3000__reconnect_invalid_auth": "The new administrator credentials are invalid. Existing settings are unchanged.",
+      "kaon_cg3000__reconnect_duplicate": "Another modem entry already uses this address.",
+      "kaon_cg3000__nat_unavailable": "Mapping unavailable, unverified, conflicting or changed; no retry.",
+      "kaon_cg3000__nat_uncertain": "Outcome uncertain; inspect modem rules and do not automatically retry.",
+      "kaon_cg3000__nat_none": "No deletable static mappings.",
+      "kaon_cg3000__nat_success": "Verified in modem configuration. External reachability was not tested.",
+      "kaon_cg3000__dmz_unavailable": "DMZ unavailable or destination/mode not verified.",
+      "kaon_cg3000__dmz_uncertain": "DMZ save uncertain. Check the modem; do not retry automatically.",
+      "kaon_cg3000__dmz_success": "DMZ state verified in the modem configuration. External reachability was not tested.",
+      "kaon_cg3006__wifi_unavailable": "The setting is unverified or unavailable. Profiles cannot be edited independently while Band Steering is active; align passwords and encryption first.",
+      "kaon_cg3006__wifi_uncertain": "The outcome of the save is uncertain. Check the modem; never retry the save automatically.",
+      "kaon_cg3006__maintenance_unavailable": "The verified maintenance control is not available or the modem cannot be reached. No new command was sent.",
+      "kaon_cg3006__factory_reset_accepted": "The modem acknowledged factory reset. Wait for it to reboot. HA stops polling with old credentials; choose Reconnect after checking the device.",
+      "kaon_cg3006__factory_reset_uncertain": "Factory reset result is uncertain. Wait; do not retry automatically. HA stopped polling with old credentials.",
+      "kaon_cg3006__reboot_accepted": "The modem accepted reboot. Wait for it to restart.",
+      "kaon_cg3006__reboot_uncertain": "The modem stopped responding after the command. Verify after reboot; do not retry automatically.",
+      "kaon_cg3006__reset_pending": "Polling is paused after factory reset. Check the device, then choose Reconnect.",
+      "kaon_cg3006__reconnect_success": "The device is reachable with the new credentials. Polling resumes.",
+      "kaon_cg3006__reconnect_failed": "Unable to connect or authenticate. Existing credentials and polling state are unchanged.",
+      "kaon_cg3006__reconnect_invalid_auth": "The new administrator credentials are invalid. Existing settings are unchanged.",
+      "kaon_cg3006__reconnect_duplicate": "Another modem entry already uses this address.",
+      "kaon_pg2380g__wifi_unavailable": "The setting is unavailable or unverified. Disable Band Steering for independent profiles; aligning 2.4/5 GHz security and password is required before enabling steering.",
+      "kaon_pg2380g__wifi_uncertain": "The outcome of the save is uncertain. Check the modem; never retry the save automatically.",
+      "kaon_pg2380g__maintenance_unavailable": "The verified maintenance control is not available or the modem cannot be reached. No new command was sent.",
+      "kaon_pg2380g__factory_reset_accepted": "The modem acknowledged factory reset. Wait for it to reboot. HA stops polling with old credentials; choose Reconnect after checking the device.",
+      "kaon_pg2380g__factory_reset_uncertain": "Factory reset result is uncertain. Wait; do not retry automatically. HA stopped polling with old credentials.",
+      "kaon_pg2380g__reboot_accepted": "The modem accepted reboot. Wait for it to restart.",
+      "kaon_pg2380g__reboot_uncertain": "The modem stopped responding after the command. Verify after reboot; do not retry automatically.",
+      "kaon_pg2380g__reset_pending": "Polling is paused after factory reset. Check the device, then choose Reconnect.",
+      "kaon_pg2380g__reconnect_success": "The device is reachable with the new credentials. Polling resumes.",
+      "kaon_pg2380g__reconnect_failed": "Unable to connect or authenticate. Existing credentials and polling state are unchanged.",
+      "kaon_pg2380g__reconnect_invalid_auth": "The new administrator credentials are invalid. Existing settings are unchanged.",
+      "kaon_pg2380g__reconnect_duplicate": "Another modem entry already uses this address.",
+      "kaon_pg2380g__nat_unavailable": "Mapping unavailable, unverified, conflicting or changed; no retry.",
+      "kaon_pg2380g__nat_uncertain": "Outcome uncertain; inspect modem rules and do not automatically retry.",
+      "kaon_pg2380g__nat_none": "No deletable static mappings.",
+      "kaon_pg2380g__nat_success": "Verified in modem configuration. External reachability was not tested.",
+      "kaon_pg2380g__dmz_unavailable": "DMZ unavailable or destination/mode not verified.",
+      "kaon_pg2380g__dmz_uncertain": "DMZ save uncertain. Check the modem; do not retry automatically.",
+      "kaon_pg2380g__dmz_success": "DMZ state verified in the modem configuration. External reachability was not tested.",
+      "kaon_pg2380g__guest_unavailable": "Guest profile unavailable or isolation cannot be verified. No change was made.",
+      "kaon_pg2390g__wifi_unavailable": "The setting is unavailable or unverified. Disable Band Steering for independent profiles; aligning 2.4/5 GHz security and password is required before enabling steering.",
+      "kaon_pg2390g__wifi_uncertain": "The outcome of the save is uncertain. Check the modem; never retry the save automatically.",
+      "kaon_pg2390g__maintenance_unavailable": "The verified maintenance control is not available or the modem cannot be reached. No new command was sent.",
+      "kaon_pg2390g__factory_reset_accepted": "The modem acknowledged the experimental factory reset command, but actual reset is not verified. HA polling is paused; reconnect only after checking the modem.",
+      "kaon_pg2390g__factory_reset_uncertain": "Factory reset result is uncertain. Wait; do not retry automatically. HA stopped polling with old credentials.",
+      "kaon_pg2390g__reboot_accepted": "The modem acknowledged the experimental reboot command. Actual reboot is not verified; check the modem.",
+      "kaon_pg2390g__reboot_uncertain": "The modem stopped responding after the command. Verify after reboot; do not retry automatically.",
+      "kaon_pg2390g__reset_pending": "Polling is paused after factory reset. Check the device, then choose Reconnect.",
+      "kaon_pg2390g__reconnect_success": "The device is reachable with the new credentials. Polling resumes.",
+      "kaon_pg2390g__reconnect_failed": "Unable to connect or authenticate. Existing credentials and polling state are unchanged.",
+      "kaon_pg2390g__reconnect_invalid_auth": "The new administrator credentials are invalid. Existing settings are unchanged.",
+      "kaon_pg2390g__reconnect_duplicate": "Another modem entry already uses this address.",
+      "kaon_pg2390g__nat_unavailable": "Mapping unavailable, unverified, conflicting or changed; no retry.",
+      "kaon_pg2390g__nat_uncertain": "Outcome uncertain; inspect modem rules and do not automatically retry.",
+      "kaon_pg2390g__nat_none": "No deletable static mappings.",
+      "kaon_pg2390g__nat_success": "Verified in modem configuration. External reachability was not tested.",
+      "kaon_pg2390g__dmz_unavailable": "DMZ unavailable or destination/mode not verified.",
+      "kaon_pg2390g__dmz_uncertain": "DMZ save uncertain. Check the modem; do not retry automatically.",
+      "kaon_pg2390g__dmz_success": "DMZ state verified in the modem configuration. External reachability was not tested.",
+      "kaon_pg2390g__guest_unavailable": "Guest profile unavailable or isolation cannot be verified. Enabling requires the corresponding main network.",
+      "sagemcom_fast5670__wifi_unavailable": "The verified editable setting is not available, or the modem cannot be reached. 5 GHz cannot be changed independently while Band Steering is active.",
+      "sagemcom_fast5670__wifi_uncertain": "The outcome of the save is uncertain. Check the modem; never retry the save automatically.",
+      "sagemcom_fast5670__maintenance_unavailable": "The verified maintenance control is not available or the modem cannot be reached. No new command was sent.",
+      "sagemcom_fast5670__factory_reset_accepted": "The modem acknowledged factory reset. Wait for it to reboot. HA stops polling with old credentials; choose Reconnect after checking the device.",
+      "sagemcom_fast5670__factory_reset_uncertain": "Factory reset result is uncertain. Wait; do not retry automatically. HA stopped polling with old credentials.",
+      "sagemcom_fast5670__reboot_accepted": "The modem accepted reboot. Wait for it to restart.",
+      "sagemcom_fast5670__reboot_uncertain": "The reboot result is uncertain. Wait and check connectivity; never retry automatically.",
+      "sagemcom_fast5670__reset_pending": "Polling is paused after factory reset. Check the device, then choose Reconnect.",
+      "sagemcom_fast5670__reconnect_success": "The device is reachable with the new credentials. Polling resumes.",
+      "sagemcom_fast5670__reconnect_failed": "Unable to connect or authenticate. Existing credentials and polling state are unchanged.",
+      "sagemcom_fast5670__reconnect_invalid_auth": "The new administrator credentials are invalid. Existing settings are unchanged.",
+      "sagemcom_fast5670__reconnect_duplicate": "Another modem entry already uses this address.",
+      "sagemcom_fast5670__nat_unavailable": "Mapping unavailable, unverified, conflicting or changed; no retry.",
+      "sagemcom_fast5670__nat_uncertain": "Outcome uncertain; inspect modem rules and do not automatically retry.",
+      "sagemcom_fast5670__nat_none": "No deletable static mappings.",
+      "sagemcom_fast5670__nat_success": "Verified in modem configuration. External reachability was not tested.",
+      "sagemcom_fast5670__dmz_unavailable": "DMZ unavailable or destination/mode not verified.",
+      "sagemcom_fast5670__dmz_uncertain": "DMZ save uncertain. Check the modem; do not retry automatically.",
+      "sagemcom_fast5670__dmz_success": "DMZ state verified in the modem configuration. External reachability was not tested.",
+      "sagemcom_fast5670__guest_unavailable": "Guest profile unavailable or isolation cannot be verified. No change was made.",
+      "sagemcom_fast5655v2__wifi_unavailable": "The verified editable setting is not available, or the modem cannot be reached. 5 GHz cannot be changed independently while Band Steering is active.",
+      "sagemcom_fast5655v2__wifi_uncertain": "The outcome of the save is uncertain. Check the modem; never retry the save automatically.",
+      "sagemcom_fast5655v2__maintenance_unavailable": "The verified maintenance control is not available or the modem cannot be reached. No new command was sent.",
+      "sagemcom_fast5655v2__factory_reset_accepted": "The modem acknowledged factory reset. Wait for it to reboot. HA stops polling with old credentials; choose Reconnect after checking the device.",
+      "sagemcom_fast5655v2__factory_reset_uncertain": "Factory reset result is uncertain. Wait; do not retry automatically. HA stopped polling with old credentials.",
+      "sagemcom_fast5655v2__reboot_accepted": "The modem accepted reboot. Wait for it to restart.",
+      "sagemcom_fast5655v2__reboot_uncertain": "The reboot result is uncertain. Wait and check connectivity; never retry automatically.",
+      "sagemcom_fast5655v2__reset_pending": "Polling is paused after factory reset. Check the device, then choose Reconnect.",
+      "sagemcom_fast5655v2__reconnect_success": "The device is reachable with the new credentials. Polling resumes.",
+      "sagemcom_fast5655v2__reconnect_failed": "Unable to connect or authenticate. Existing credentials and polling state are unchanged.",
+      "sagemcom_fast5655v2__reconnect_invalid_auth": "The new administrator credentials are invalid. Existing settings are unchanged.",
+      "sagemcom_fast5655v2__reconnect_duplicate": "Another modem entry already uses this address.",
+      "sagemcom_fast5655v2__nat_unavailable": "Mapping unavailable, unverified, conflicting or changed; no retry.",
+      "sagemcom_fast5655v2__nat_uncertain": "Outcome uncertain; inspect modem rules and do not automatically retry.",
+      "sagemcom_fast5655v2__nat_none": "No deletable static mappings.",
+      "sagemcom_fast5655v2__nat_success": "Verified in modem configuration. External reachability was not tested.",
+      "sagemcom_fast5655v2__dmz_unavailable": "DMZ unavailable or destination/mode not verified.",
+      "sagemcom_fast5655v2__dmz_uncertain": "DMZ save uncertain. Check the modem; do not retry automatically.",
+      "sagemcom_fast5655v2__dmz_success": "DMZ state verified in the modem configuration. External reachability was not tested.",
+      "sagemcom_fast5655v2__guest_unavailable": "Guest profile unavailable or isolation cannot be verified. No change was made.",
+      "sagemcom_fast3896__reconnect_duplicate": "A modem is already configured at this address.",
+      "sagemcom_fast3896__reconnect_failed": "The original modem could not be verified.",
+      "sagemcom_fast3896__reconnect_success": "Modem reconnected.",
+      "sagemcom_fast3896__reconnect_invalid_auth": "Invalid administrator credentials."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "cable_link": {
+        "name": "Cable link"
+      }
+    },
+    "sensor": {
+      "docsis_status": {
+        "name": "DOCSIS status",
+        "state_attributes": {
+          "boot_state": {
+            "name": "Boot state"
+          }
+        }
+      },
+      "snr_min": {
+        "name": "Lowest downstream SNR",
+        "state_attributes": {
+          "downstream": {
+            "name": "Downstream channels"
+          },
+          "upstream": {
+            "name": "Upstream channels"
+          }
+        }
+      },
+      "ds_power_min": {
+        "name": "Lowest downstream power"
+      },
+      "ds_power_max": {
+        "name": "Highest downstream power"
+      },
+      "us_power_min": {
+        "name": "Lowest upstream power"
+      },
+      "us_power_max": {
+        "name": "Highest upstream power"
+      },
+      "ds_locked": {
+        "name": "Downstream channels locked",
+        "state_attributes": {
+          "total": {
+            "name": "Total"
+          }
+        }
+      },
+      "us_locked": {
+        "name": "Upstream channels locked",
+        "state_attributes": {
+          "total": {
+            "name": "Total"
+          }
+        }
+      },
+      "uncorrectable_total": {
+        "name": "Uncorrectable codewords",
+        "state_attributes": {
+          "since_last_reboot": {
+            "name": "Since the last reboot"
+          }
+        }
+      },
+      "corrected": {
+        "name": "Corrected codewords"
+      },
+      "download_total": {
+        "name": "Download total"
+      },
+      "upload_total": {
+        "name": "Upload total"
+      },
+      "online_since": {
+        "name": "Online since"
+      },
+      "last_reboot_cause": {
+        "name": "Last reboot cause",
+        "state_attributes": {
+          "source": {
+            "name": "Source"
+          }
+        }
+      },
+      "reboot_count": {
+        "name": "Reboot count"
+      },
+      "software_version": {
+        "name": "Firmware"
+      },
+      "memory_used": {
+        "name": "Memory used"
+      },
+      "failures_24h": {
+        "name": "Cable failures (24 h)"
+      },
+      "last_failure": {
+        "name": "Last cable failure",
+        "state_attributes": {
+          "event": {
+            "name": "Event"
+          },
+          "log": {
+            "name": "Recent log lines"
+          }
+        }
+      },
+      "last_successful_poll": {
+        "name": "Last successful modem poll",
+        "state_attributes": {
+          "latest_attempt_ok": {
+            "name": "Latest read successful"
+          },
+          "poll_interval_seconds": {
+            "name": "Polling interval (seconds)"
+          },
+          "modem_poll_time": {
+            "name": "Modem poll timestamp"
+          }
+        }
+      }
+    },
+    "button": {
+      "restart": {
+        "name": "Restart modem"
+      }
+    }
+  }
+}

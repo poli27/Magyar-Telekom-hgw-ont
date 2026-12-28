@@ -1,0 +1,25 @@
+type: markdown
+title: Adatok frissessége
+content: |-
+  {% set ns = namespace(last=states('sensor.kabelmodem_utolso_sikeres_frissitese'), ok=none) %}
+  {% for e in integration_entities('sagemcom_fast3896') %}
+    {% if state_attr(e, 'modem_poll_time') == true and has_value(e) %}
+      {% set ns.last = states(e) %}
+      {% set ns.ok = state_attr(e, 'latest_attempt_ok') %}
+    {% endif %}
+  {% endfor %}
+  {% set ts = as_timestamp(ns.last, none) %}
+  {% if ts is none %}
+  🔴 **Nincs még sikeres modemlekérdezés.**
+  {% else %}
+  {% set age = [0, as_timestamp(now()) - ts] | max %}
+  {% if age > 1800 %}
+  🔴 **Figyelem! 30 percnél régebbi adat.**
+  {% elif ns.ok != true %}
+  🟡 **A modemlekérdezés jelenleg nem igazolt.**
+  {% else %}
+  🟢 **Friss modemadatok**
+  {% endif %}
+
+  Utolsó sikeres frissítés: **{{ ts | timestamp_custom('%Y.%m.%d. %H:%M:%S', true) }}** ({{ (age / 60) | int }} perce)
+  {% endif %}

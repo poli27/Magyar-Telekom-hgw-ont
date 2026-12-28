@@ -1,0 +1,17 @@
+# Cseréld a célentitást a saját modem újraindítás gombjára.
+type: button
+name: Modem újraindítása
+icon: mdi:restart
+icon_height: 24px
+show_state: false
+tap_action:
+  action: perform-action
+  perform_action: button.press
+  target:
+    entity_id: button.sajat_modem_ujrainditasa
+  confirmation:
+    text: "Biztosan újraindítod a modemet? Az internetkapcsolat átmenetileg megszakad."
+hold_action:
+  action: none
+double_tap_action:
+  action: none

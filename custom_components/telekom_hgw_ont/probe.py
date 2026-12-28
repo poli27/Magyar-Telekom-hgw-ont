@@ -1,0 +1,242 @@
+"""Bounded public-only model hints, never send credentials or follow redirects."""
+from __future__ import annotations
+
+from hashlib import sha256
+from hmac import compare_digest
+from html.parser import HTMLParser
+from http.client import HTTPConnection, HTTPSConnection, HTTPException
+from ipaddress import IPv4Address, IPv4Network
+from time import monotonic
+from dataclasses import dataclass
+import re
+import ssl
+import socket
+
+LOCAL = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+PATHS = ("/", "/2.0/gui/", "/2.0/gui/login/")
+SCRIPT = "/2.0/gui/login/js/config-login.js"
+CABLE_SCRIPT = "/2.0/gui/js/config.js?f4f2db829c4cd1c4"
+SRP_SCRIPT = "/js/srp-min.js"
+CABLE_HASH = "3a093dc8cbe9ad939661de213984949e95f1c41fa0fefb9dc088ff2e7396b07f"
+MAX_BODY = 262144
+_PATTERNS = {
+    "sagemcom_fast3896": r"\bf[ a@4]st[ -]*3896(?:_magyar)?\b",
+    "technicolor_fga2233": r"\bfga[ -]*2233(?:mag)?\b",
+    "kaon_cg3000": r"\bcg[ -]*3000\b",
+    "sagemcom_fast5670": r"\bf[ a@4]st[ -]*5670(?:[ -]*(?:mt|ax))?\b",
+    "kaon_cg3006": r"\bcg[ -]*3006\b",
+    "kaon_pg2380g": r"\bpg[ -]*2380g\b",
+    "kaon_pg2390g": r"\bpg[ -]*2390g\b",
+    "sagemcom_fast5655v2": r"\bf[ a@4]st[ -]*5655[ -]*v[ -]*2(?:[ -]*ac)?\b",
+    "vantiva_fga2235": r"\bfga[ -]*2235(?:mag)?\b",
+}
+
+
+class ProbeError(Exception):
+    pass
+
+
+class PinChanged(ProbeError):
+    pass
+
+
+@dataclass(frozen=True)
+class Evidence:
+    models: frozenset[str]
+    srp: bool = False
+    fingerprint: str | None = None
+
+    @property
+    def conflict(self):
+        return len(self.models) > 1
+
+    @property
+    def model(self):
+        return next(iter(self.models)) if len(self.models) == 1 else None
+
+
+def private_ipv4(host):
+    try:
+        addr = IPv4Address(host)
+        return isinstance(host, str) and host == str(addr) and any(addr in subnet for subnet in LOCAL)
+    except (ValueError, TypeError):
+        return False
+
+
+def explicit(text):
+    return {name for name, regex in _PATTERNS.items() if re.search(regex, text or "", re.I)}
+
+
+class Page(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.title = False
+        self.text = ""
+        self.models = set()
+        self.csrf = False
+        self.srp_asset = False
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if tag == "title":
+            self.title = True
+        if tag == "meta":
+            name = (values.get("name") or "").lower()
+            if name in ("model", "modelname", "device-model", "product-name", "productname"):
+                self.models.update(explicit(values.get("content") or ""))
+            if name == "csrftoken" and values.get("content"):
+                self.csrf = True
+        if tag == "script" and (values.get("src") or "").split("?")[0] in (SRP_SCRIPT, "js/srp-min.js"):
+            self.srp_asset = True
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self.models.update(explicit(self.text[:240]))
+            self.title = False
+            self.text = ""
+
+    def handle_data(self, data):
+        if self.title and len(self.text) < 240:
+            self.text += data[:240]
+
+
+def public_page(body):
+    p = Page()
+    p.feed(body.decode("utf-8", "replace") if isinstance(body, bytes) else body)
+    return p
+
+
+def script_model(body):
+    if not body:
+        return set()
+    source = body.decode("utf-8", "replace")
+    if all(s in source for s in ("LoginController", "anon.login", "Sagemcom")):
+        return {m for m in explicit(source) if m.startswith("sagemcom_") and
+                (m == "sagemcom_fast3896" or "GPON" in source.upper())}
+    return set()
+
+
+def _context():
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def discover_pin(host):
+    if not private_ipv4(host):
+        raise ProbeError("Private IPv4 required")
+    try:
+        with socket.create_connection((host, 443), timeout=5) as raw:
+            raw.settimeout(5)
+            with _context().wrap_socket(raw, server_hostname=host) as sock:
+                cert = sock.getpeercert(binary_form=True)
+                if not cert:
+                    raise ProbeError("Certificate unavailable")
+                return sha256(cert).hexdigest()
+    except (OSError, ssl.SSLError):
+        raise ProbeError("HTTPS certificate unavailable") from None
+
+
+def read_public(host, port, path, deadline, pin=None):
+    if not private_ipv4(host) or port not in (80, 443) or path not in (*PATHS, SCRIPT, CABLE_SCRIPT, SRP_SCRIPT):
+        raise ProbeError("Unsupported public query")
+    seconds = min(1.5, deadline - monotonic())
+    if seconds <= 0:
+        raise ProbeError("Public probe deadline")
+    conn = HTTPSConnection(host, port, timeout=seconds, context=_context()) if port == 443 else HTTPConnection(host, port, timeout=seconds)
+    try:
+        conn.connect()
+        if port == 443:
+            cert = conn.sock.getpeercert(binary_form=True)
+            observed = sha256(cert).hexdigest() if cert else None
+            if pin and (not observed or not compare_digest(pin, observed)):
+                raise PinChanged("Certificate changed during public probe")
+        else:
+            observed = None
+        conn.request("GET", path, headers={"Accept-Encoding": "identity", "Connection": "close"})
+        res = conn.getresponse()
+        if res.status != 200 or res.getheader("Content-Encoding", "identity").lower() != "identity":
+            return None, observed
+        body=bytearray()
+        while True:
+            if monotonic()>=deadline:
+                raise ProbeError("Public probe deadline")
+            chunk=res.read1(min(4096,MAX_BODY+1-len(body)))
+            if not chunk:break
+            body+=chunk
+            if len(body)>MAX_BODY:raise ProbeError("Oversized public page")
+        return bytes(body), observed
+    except (OSError, HTTPException, ssl.SSLError):
+        raise ProbeError("Public modem interface unavailable") from None
+    finally:
+        conn.close()
+
+
+def probe(host):
+    """Scan only one explicitly supplied private host, known paths, no credentials."""
+    if not private_ipv4(host):
+        raise ProbeError("Private IPv4 required")
+    deadline = monotonic() + 8
+    found = set()
+    srp = False
+    pin = None
+    for port in (443, 80):
+        for path in PATHS:
+            if monotonic() >= deadline:
+                break
+            try:
+                body, observed = read_public(host, port, path, deadline, pin if port == 443 else None)
+                if observed:
+                    pin = observed
+                if body is None:
+                    continue
+                page = public_page(body)
+                # HTTP-only supported models must not be inferred from HTTPS title.
+                if port == 80:
+                    found.update(page.models.intersection({"sagemcom_fast5670","sagemcom_fast5655v2"}))
+                else:
+                    found.update(page.models.difference({"sagemcom_fast5670","sagemcom_fast5655v2"}))
+                    if path == "/" and page.csrf:
+                        if page.srp_asset:
+                            srp=True
+                        else:
+                            try:
+                                script,_=read_public(host,port,SRP_SCRIPT,deadline,pin)
+                                lower=(script or b"").lower()
+                                if b"ac6bdb" in lower and b"aff73" in lower and b"sha256" in lower:
+                                    srp=True
+                            except PinChanged:raise
+                            except ProbeError:pass
+                if port == 443 and path=="/2.0/gui/" and b"Sagemcom" in body and b"js/config.js?f4f2db829c4cd1c4" in body:
+                    try:
+                        script, _ = read_public(host, port, CABLE_SCRIPT, deadline, pin)
+                        if script and sha256(script).hexdigest() == CABLE_HASH:
+                            found.add("sagemcom_fast3896")
+                    except PinChanged:raise
+                    except ProbeError:pass
+                if b"config-login.js" in body and b"Sagemcom" in body:
+                    try:
+                        script, _ = read_public(host, port, SCRIPT, deadline, pin if port==443 else None)
+                        candidates = script_model(script)
+                        found.update(candidates.intersection({"sagemcom_fast3896"} if port==443 else {"sagemcom_fast5670","sagemcom_fast5655v2"}))
+                    except PinChanged:raise
+                    except ProbeError:pass
+            except PinChanged:
+                raise
+            except (ProbeError, ValueError):
+                continue
+        if len(found)>1:
+            break
+    if srp and found-{"technicolor_fga2233","vantiva_fga2235"}:
+        # Conflicting protocol evidence is not a candidate.
+        raise ProbeError("Conflicting modem interface")
+    return Evidence(frozenset(found), srp, pin)
+
+
+def first_use_pin(host, observed=None):
+    a=discover_pin(host)
+    b=discover_pin(host)
+    if not compare_digest(a,b) or observed is not None and not compare_digest(a,observed):
+        raise PinChanged("Certificate changed during initial verification")
+    return a

@@ -1,0 +1,1642 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Magyar Telekom HGW és ONT",
+        "description": "Add meg a modem helyi IP-címét és admin jelszavát. A pontos típust automatikusan felismerjük, ha a helyi kezelőfelület azonosítja. Ha nem, válaszd ki a matricáról.",
+        "data": {
+          "host": "Modem helyi IPv4-címe",
+          "username": "Admin felhasználónév",
+          "password": "Admin jelszó"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Újrahitelesítés",
+        "description": "Add meg az aktuális admin hozzáférést. A rögzített tanúsítvány és eszközazonosító nem változik.",
+        "data": {
+          "username": "Admin felhasználónév",
+          "password": "Admin jelszó"
+        }
+      },
+      "reconfigure": {
+        "title": "Modem újrakonfigurálása",
+        "description": "A modem címe és hozzáférése módosítható; csak az eredetileg azonosított készülék engedélyezett.",
+        "data": {
+          "host": "Modem helyi IPv4-címe",
+          "username": "Admin felhasználónév",
+          "password": "Admin jelszó",
+          "isolated": "KAON CG3000/3006 esetén igazolom, hogy a megadott helyi IP a modemé, nem más készüléké."
+        }
+      },
+      "replace_identity": {
+        "title": "Megváltozott a helyi kezelőfelület azonosítója",
+        "description": "Csak akkor hagyd jóvá, ha a(z) {host} címen valóban a saját modem van. Új ujjlenyomat: {fingerprint}. Belépés után pontos eszközazonosítót is ellenőrzünk.",
+        "data": {
+          "approve": "Jóváhagyom az ellenőrzött új azonosítót"
+        }
+      },
+      "choose_model": {
+        "title": "Modem típusának kiválasztása",
+        "description": "A nyilvános helyi kezelőfelület nem azonosította megbízhatóan a pontos típust. A modem matricáján szereplő modellt válaszd ki; még nem történt bejelentkezési kísérlet.",
+        "data": {
+          "modem_model": "Modem típusa (automatikus)"
+        }
+      },
+      "isolated_modem": {
+        "title": "KAON modem azonosítása",
+        "description": "Egyes KAON kábelmodemek gyári IP-címe megegyezhet a fő routerével. A bejelentkezés előtt ellenőrizd, hogy valóban a modemhez kapcsolódsz.",
+        "data": {
+          "isolated": "KAON CG3000/3006 esetén igazolom, hogy a megadott helyi IP a modemé, nem más készüléké."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "A modem nem érhető el vagy az azonosító nem ellenőrizhető.",
+      "invalid_auth": "Érvénytelen admin hozzáférés.",
+      "wrong_model": "A modem típusa nem egyezik az azonosított vagy kiválasztott típussal.",
+      "wrong_device": "Ez eltér az eredetileg azonosított készüléktől.",
+      "certificate_changed": "Megváltozott a modem tanúsítványa vagy kezelőfelület-azonosítója. Újrakonfigurálás szükséges.",
+      "model_unknown": "A pontos modellt nem sikerült automatikusan felismerni. Válaszd ki a matricán szereplő típust.",
+      "isolation_required": "Ellenőrizd a modem címét és az izolált hálózatot.",
+      "confirm_required": "Jóváhagyás szükséges."
+    },
+    "abort": {
+      "already_configured": "Ez a modem vagy IP-cím már szerepel egy integrációban. Előbb távolítsd el a régi integráció bejegyzését.",
+      "cannot_connect": "Nem sikerült a modem ellenőrzése.",
+      "invalid_auth": "Érvénytelen admin hozzáférés.",
+      "wrong_model": "Eltérő modemmodell.",
+      "wrong_device": "Eltérő eszközazonosító.",
+      "certificate_changed": "Tanúsítvány megváltozott.",
+      "unique_id_mismatch": "Eltérő eszközazonosító."
+    }
+  },
+  "options": {
+    "step": {
+      "sagemcom_fast3896__init": {
+        "title": "Modem beállításai",
+        "description": "A Wi-Fi módosítása csak router módban elérhető.",
+        "menu_options": {
+          "sagemcom_fast3896__polling": "Lekérdezés és eseménynapló",
+          "sagemcom_fast3896__wifi24_ssid": "2,4 GHz – hálózatnév módosítása",
+          "sagemcom_fast3896__wifi24_password": "2,4 GHz – jelszó módosítása",
+          "sagemcom_fast3896__wifi5_ssid": "5 GHz – hálózatnév módosítása",
+          "sagemcom_fast3896__wifi5_password": "5 GHz – jelszó módosítása",
+          "sagemcom_fast3896__wifi24_security": "2,4 GHz – titkosítás",
+          "sagemcom_fast3896__wifi5_security": "5 GHz – titkosítás",
+          "sagemcom_fast3896__band_steering": "Band Steering",
+          "sagemcom_fast3896__factory_reset": "Gyári visszaállítás (minden beállítás törlése)",
+          "sagemcom_fast3896__port_forward": "Porttovábbítás",
+          "sagemcom_fast3896__dmz": "DMZ",
+          "sagemcom_fast3896__guest24_ssid": "Vendég Wi-Fi 2,4 GHz neve",
+          "sagemcom_fast3896__guest5_ssid": "Vendég Wi-Fi 5 GHz neve",
+          "sagemcom_fast3896__reconnect": "Újracsatlakozás / aktuális belépési adatok"
+        }
+      },
+      "sagemcom_fast3896__polling": {
+        "title": "Beállítások",
+        "data": {
+          "scan_interval": "Lekérdezési időköz",
+          "read_event_log": "Eseménynapló olvasása"
+        },
+        "data_description": {
+          "scan_interval": "Két lekérdezés közötti idő másodpercben. Minden lekérdezéskor a rendszer be- és kijelentkezik a modemből.",
+          "read_event_log": "A modem eseménynaplójában szereplő kábelkapcsolati hibákat számolja (T3/T4 időtúllépés, szinkronvesztés, MDD időtúllépés, CM-STATUS)."
+        }
+      },
+      "sagemcom_fast3896__wifi24_ssid": {
+        "title": "Wi-Fi 2,4 GHz · hálózatnév",
+        "description": "Jelenlegi hálózat: {current_ssid}. A módosítás megszakíthatja a Wi-Fi-kapcsolatot. Kizárólag vezetékes kapcsolatról végezd. Ha a két sáv szinkronizálva van, mindkettőt érintheti. Az SSID legfeljebb 32 UTF-8 bájt.",
+        "data": {
+          "new_value": "Új hálózatnév",
+          "confirm": "Megerősítem, hogy módosítani szeretném"
+        }
+      },
+      "sagemcom_fast3896__wifi24_password": {
+        "title": "Wi-Fi 2,4 GHz · jelszó",
+        "description": "Jelenlegi hálózat: {current_ssid}. A módosítás megszakíthatja a Wi-Fi-kapcsolatot. Kizárólag vezetékes kapcsolatról végezd. Ha a két sáv szinkronizálva van, mindkettőt érintheti. WPA2-Personal: 8–63 nyomtatható ASCII karakter. A jelszót nem tároljuk a Home Assistantban, és nem olvassuk vissza.",
+        "data": {
+          "new_value": "Új Wi-Fi-jelszó",
+          "confirm": "Megerősítem, hogy módosítani szeretném"
+        }
+      },
+      "sagemcom_fast3896__wifi5_ssid": {
+        "title": "Wi-Fi 5 GHz · hálózatnév",
+        "description": "Jelenlegi hálózat: {current_ssid}. A módosítás megszakíthatja a Wi-Fi-kapcsolatot. Kizárólag vezetékes kapcsolatról végezd. Ha a két sáv szinkronizálva van, mindkettőt érintheti. Az SSID legfeljebb 32 UTF-8 bájt.",
+        "data": {
+          "new_value": "Új hálózatnév",
+          "confirm": "Megerősítem, hogy módosítani szeretném"
+        }
+      },
+      "sagemcom_fast3896__wifi5_password": {
+        "title": "Wi-Fi 5 GHz · jelszó",
+        "description": "Jelenlegi hálózat: {current_ssid}. A módosítás megszakíthatja a Wi-Fi-kapcsolatot. Kizárólag vezetékes kapcsolatról végezd. Ha a két sáv szinkronizálva van, mindkettőt érintheti. WPA2-Personal: 8–63 nyomtatható ASCII karakter. A jelszót nem tároljuk a Home Assistantban, és nem olvassuk vissza.",
+        "data": {
+          "new_value": "Új Wi-Fi-jelszó",
+          "confirm": "Megerősítem, hogy módosítani szeretném"
+        }
+      },
+      "sagemcom_fast3896__wifi24_security": {
+        "title": "2,4 GHz · Titkosítás",
+        "description": "Csak a modem által jelzett biztonságos Personal módok választhatók. A módosítás megszakíthatja a Wi-Fi-kapcsolatot. Vezetékes kapcsolatról végezd.",
+        "data": {
+          "new_value": "Titkosítási mód",
+          "confirm": "Megerősítem, hogy módosítani szeretném"
+        }
+      },
+      "sagemcom_fast3896__wifi5_security": {
+        "title": "5 GHz · Titkosítás",
+        "description": "Csak a modem által jelzett biztonságos Personal módok választhatók. A módosítás megszakíthatja a Wi-Fi-kapcsolatot. Vezetékes kapcsolatról végezd.",
+        "data": {
+          "new_value": "Titkosítási mód",
+          "confirm": "Megerősítem, hogy módosítani szeretném"
+        }
+      },
+      "sagemcom_fast3896__band_steering": {
+        "title": "Band Steering",
+        "description": "A bekapcsolás egyesítheti a két Wi-Fi sáv beállításait. A Wi-Fi-kapcsolat megszakadhat.",
+        "data": {
+          "new_value": "Band Steering bekapcsolva",
+          "confirm": "Megerősítem, hogy módosítani szeretném"
+        }
+      },
+      "sagemcom_fast3896__factory_reset": {
+        "title": "Gyári visszaállítás",
+        "description": "FIGYELEM: Ez nem újraindítás! Minden egyéni Wi-Fi-, adminisztrátori és internetbeállítás törlődhet. A modem újraindul, az internet- és telefonkapcsolat megszakadhat. A művelet nem vonható vissza.",
+        "data": {
+          "confirm": "Tudomásul veszem, hogy minden egyéni beállítás törlődik."
+        }
+      },
+      "sagemcom_fast3896__port_forward": {
+        "title": "Porttovábbítás",
+        "menu_options": {
+          "sagemcom_fast3896__port_forward_list": "Szabályok megtekintése",
+          "sagemcom_fast3896__port_forward_add": "Szabály hozzáadása",
+          "sagemcom_fast3896__port_forward_delete": "Statikus szabály törlése",
+          "sagemcom_fast3896__port_forward_edit": "Szabály neve / be- vagy kikapcsolása"
+        }
+      },
+      "sagemcom_fast3896__port_forward_list": {
+        "title": "Mentett szabályok",
+        "description": "{rules}"
+      },
+      "sagemcom_fast3896__port_forward_add": {
+        "title": "Új porttovábbítás",
+        "description": "Cél: a modem jelenlegi privát alhálózatán lévő másik IPv4-eszköz; egyetlen TCP vagy UDP port.",
+        "data": {
+          "description": "Szabály neve",
+          "protocol": "Protokoll",
+          "external_port": "Külső port",
+          "internal_client": "Belső eszköz IP-címe",
+          "internal_port": "Belső port"
+        }
+      },
+      "sagemcom_fast3896__port_forward_confirm": {
+        "title": "Porttovábbítás megerősítése",
+        "description": "A szabály {rule} az internet felől hozzáférhetővé teheti a helyi eszközt. Csak akkor engedélyezd, ha valóban ezt szeretnéd. A konfiguráció mentése nem igazolja a külső elérhetőséget.",
+        "data": {
+          "ack": "Kifejezetten kérem a szabály létrehozását."
+        }
+      },
+      "sagemcom_fast3896__port_forward_delete": {
+        "title": "Statikus szabály kiválasztása",
+        "data": {
+          "rule": "Szabály"
+        }
+      },
+      "sagemcom_fast3896__port_forward_delete_confirm": {
+        "title": "Szabály törlésének megerősítése",
+        "description": "{rule} törlése.",
+        "data": {
+          "ack": "Kifejezetten kérem ennek a szabálynak a törlését."
+        }
+      },
+      "sagemcom_fast3896__dmz": {
+        "title": "DMZ beállítása",
+        "description": "Jelenlegi állapot: {current}, cél: {destination}. A DMZ a célhelyi eszközt minden bejövő internetes portnak kiteheti. Csak igazolt PPP router módban elérhető. Alapértelmezésben nincs engedélyezve; üres cél csak kikapcsoláskor megengedett.",
+        "data": {
+          "enabled": "DMZ engedélyezése",
+          "destination": "Helyi eszköz IPv4-címe"
+        }
+      },
+      "sagemcom_fast3896__dmz_confirm": {
+        "title": "DMZ módosításának megerősítése",
+        "description": "Kért állapot: {enabled}, cél: {destination}. FIGYELEM: bekapcsolva a célzott helyi eszköz minden bejövő internetes portnak ki lehet téve; ezt csak akkor engedélyezd, ha valóban ezt szeretnéd. A konfiguráció mentése nem igazolja a külső elérhetőséget.",
+        "data": {
+          "ack": "Kifejezetten kérem a megadott DMZ módosítást."
+        }
+      },
+      "sagemcom_fast3896__port_forward_edit": {
+        "title": "Szabály kiválasztása",
+        "data": {
+          "rule": "Szabály"
+        }
+      },
+      "sagemcom_fast3896__port_forward_edit_confirm": {
+        "title": "Szabály módosítása",
+        "description": "{rule}. A bekapcsolás kiteheti a helyi eszközt az internetnek.",
+        "data": {
+          "description": "Szabály neve",
+          "enabled": "Engedélyezett",
+          "ack": "Megerősítem a módosítást"
+        }
+      },
+      "sagemcom_fast3896__guest24_ssid": {
+        "title": "Vendég Wi-Fi 2,4 GHz neve",
+        "description": "Jelenlegi vendég SSID: {current_ssid}. A külön vendéghálózat és elkülönítés megmarad. A jelszó és titkosítás ezen a firmware-en csak a modemben módosítható.",
+        "data": {
+          "new_value": "Új vendég hálózatnév",
+          "confirm": "Megerősítem"
+        }
+      },
+      "sagemcom_fast3896__guest5_ssid": {
+        "title": "Vendég Wi-Fi 5 GHz neve",
+        "description": "Jelenlegi vendég SSID: {current_ssid}. A külön vendéghálózat és elkülönítés megmarad. A jelszó és titkosítás ezen a firmware-en csak a modemben módosítható.",
+        "data": {
+          "new_value": "Új vendég hálózatnév",
+          "confirm": "Megerősítem"
+        }
+      },
+      "technicolor_fga2233__init": {
+        "title": "Technicolor FGA2233 beállítások",
+        "menu_options": {
+          "technicolor_fga2233__interval": "Frissítési idő",
+          "technicolor_fga2233__wifi_24": "Wi-Fi 2,4 GHz",
+          "technicolor_fga2233__wifi_5": "Wi-Fi 5 GHz",
+          "technicolor_fga2233__reboot": "ONT újraindítása",
+          "technicolor_fga2233__factory_reset": "Gyári visszaállítás",
+          "technicolor_fga2233__reconnect": "Újracsatlakozás / új belépési adatok",
+          "technicolor_fga2233__guest_24": "Vendég Wi-Fi 2,4 GHz",
+          "technicolor_fga2233__guest_5": "Vendég Wi-Fi 5 GHz"
+        }
+      },
+      "technicolor_fga2233__interval": {
+        "title": "ONT lekérdezési időköz",
+        "data": {
+          "scan_interval": "Frissítési idő (másodperc)"
+        }
+      },
+      "technicolor_fga2233__wifi_24": {
+        "title": "Wi-Fi 2,4 GHz beállítások",
+        "description": "Válaszd ki a módosítandó, firmware által támogatott beállítást. A Band Steering a 2,4 és 5 GHz-es hálózatokat egyesíti.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "technicolor_fga2233__wifi_5": {
+        "title": "Wi-Fi 5 GHz beállítások",
+        "description": "Önálló 5 GHz-es profil csak kikapcsolt Band Steering esetén módosítható.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "technicolor_fga2233__wifi_change": {
+        "title": "Wi-Fi beállítás módosítása: {setting}",
+        "description": "{band} — {setting}. A módosítás megszakíthatja a Wi-Fi kapcsolatot. A modem friss űrlapját használjuk és a mentést visszaellenőrizzük. A jelszó nem kerül HA-entitásba vagy opciókba.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy ezt a beállítást módosítani szeretném."
+        }
+      },
+      "technicolor_fga2233__reboot": {
+        "title": "ONT újraindítása",
+        "description": "A(z) {host} ONT újraindítása ideiglenesen megszakítja az internetet és a hálózati kapcsolatot. A beállítások nem törlődnek.",
+        "data": {
+          "ack": "Megerősítem, hogy újra szeretném indítani az ONT-t."
+        }
+      },
+      "technicolor_fga2233__factory_reset": {
+        "title": "FIGYELEM: gyári visszaállítás",
+        "description": "A(z) {host} ONT összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
+        "data": {
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+        }
+      },
+      "technicolor_fga2233__reconnect": {
+        "title": "ONT újracsatlakoztatása",
+        "description": "Add meg az új vagy gyári admin hozzáférést. A régi jelszó nincs előre kitöltve. Csak sikeres belépés után engedélyezzük ismét a lekérdezést.",
+        "data": {
+          "host": "ONT IP-címe",
+          "username": "Admin felhasználónév",
+          "password": "Új vagy gyári admin jelszó"
+        }
+      },
+      "technicolor_fga2233__reconnect_certificate": {
+        "title": "Új TLS-tanúsítvány ellenőrzése",
+        "description": "Az ONT SHA-256 tanúsítványujjlenyomata: {fingerprint}. Csak az ellenőrzött saját ONT tanúsítványát fogadd el. Sikeres ellenőrzött belépés után újraindul a HA lekérése.",
+        "data": {
+          "approve": "Elfogadom az ONT tanúsítványát."
+        }
+      },
+      "technicolor_fga2233__guest_24": {
+        "title": "Vendég Wi-Fi 2,4 GHz",
+        "description": "A letiltott, elkülönített vendégprofil ellenőrzött beállításai. Kapcsoló, név és jelszó csak WPA2 módban; WPA2 és vegyes WPA2/WPA3 titkosítás között lehet váltani. A jelszó nem kerül HA-entitásba.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "technicolor_fga2233__guest_5": {
+        "title": "Vendég Wi-Fi 5 GHz",
+        "description": "A letiltott, elkülönített vendégprofil ellenőrzött beállításai. Kapcsoló, név és jelszó csak WPA2 módban; WPA2 és vegyes WPA2/WPA3 titkosítás között lehet váltani. A jelszó nem kerül HA-entitásba.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "technicolor_fga2233__guest_change": {
+        "title": "Vendég Wi-Fi: {setting}",
+        "description": "Sáv: {band}. A módosítás megszakíthatja a Wi-Fi kapcsolatot. Kizárólag vezetékesen végezd.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy módosítani szeretném."
+        }
+      },
+      "vantiva_fga2235__init": {
+        "title": "Vantiva FGA2235 beállítások",
+        "menu_options": {
+          "vantiva_fga2235__interval": "Frissítési idő",
+          "vantiva_fga2235__wifi_24": "Wi-Fi 2,4 GHz",
+          "vantiva_fga2235__wifi_5": "Wi-Fi 5 GHz",
+          "vantiva_fga2235__reboot": "ONT újraindítása",
+          "vantiva_fga2235__factory_reset": "Gyári visszaállítás",
+          "vantiva_fga2235__reconnect": "Újracsatlakozás / új belépési adatok",
+          "vantiva_fga2235__guest_24": "Vendég Wi-Fi 2,4 GHz",
+          "vantiva_fga2235__guest_5": "Vendég Wi-Fi 5 GHz"
+        }
+      },
+      "vantiva_fga2235__interval": {
+        "title": "ONT lekérdezési időköz",
+        "data": {
+          "scan_interval": "Frissítési idő (másodperc)"
+        }
+      },
+      "vantiva_fga2235__wifi_24": {
+        "title": "Wi-Fi 2,4 GHz beállítások",
+        "description": "A fő Wi-Fi név/jelszó/titkosítás külön módosítása csak kikapcsolt Band Steering mellett. A Band Steering natív mentéskor automatikusan módosíthatja a közös SSID-t.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "vantiva_fga2235__wifi_5": {
+        "title": "Wi-Fi 5 GHz beállítások",
+        "description": "A fő Wi-Fi név/jelszó/titkosítás külön módosítása csak kikapcsolt Band Steering mellett. A Band Steering natív mentéskor automatikusan módosíthatja a közös SSID-t.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "vantiva_fga2235__wifi_change": {
+        "title": "Wi-Fi beállítás módosítása: {setting}",
+        "description": "{band} — {setting}. A módosítás megszakíthatja a Wi-Fi kapcsolatot. A modem friss űrlapját használjuk és a mentést visszaellenőrizzük. A jelszó nem kerül HA-entitásba vagy opciókba.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy ezt a beállítást módosítani szeretném."
+        }
+      },
+      "vantiva_fga2235__reboot": {
+        "title": "ONT újraindítása",
+        "description": "A(z) {host} ONT újraindítása ideiglenesen megszakítja az internetet és a hálózati kapcsolatot. A beállítások nem törlődnek.",
+        "data": {
+          "ack": "Megerősítem, hogy újra szeretném indítani az ONT-t."
+        }
+      },
+      "vantiva_fga2235__factory_reset": {
+        "title": "FIGYELEM: gyári visszaállítás",
+        "description": "A(z) {host} ONT összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
+        "data": {
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+        }
+      },
+      "vantiva_fga2235__reconnect": {
+        "title": "ONT újracsatlakoztatása",
+        "description": "Add meg az új vagy gyári admin hozzáférést. A régi jelszó nincs előre kitöltve. Csak sikeres belépés után engedélyezzük ismét a lekérdezést.",
+        "data": {
+          "host": "ONT IP-címe",
+          "username": "Admin felhasználónév",
+          "password": "Új vagy gyári admin jelszó"
+        }
+      },
+      "vantiva_fga2235__reconnect_certificate": {
+        "title": "Új TLS-tanúsítvány ellenőrzése",
+        "description": "Az ONT SHA-256 tanúsítványujjlenyomata: {fingerprint}. Csak az ellenőrzött saját ONT tanúsítványát fogadd el. Sikeres ellenőrzött belépés után újraindul a HA lekérése.",
+        "data": {
+          "approve": "Elfogadom az ONT tanúsítványát."
+        }
+      },
+      "vantiva_fga2235__guest_24": {
+        "title": "Vendég Wi-Fi 2,4 GHz",
+        "description": "A letiltott, elkülönített vendégprofil ellenőrzött beállításai. WPA2 vagy vegyes WPA2/WPA3 titkosítás szükséges; a két kulcsmező egyező, érvényes értékét megőrizzük. A jelszó nem kerül HA-entitásba.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "vantiva_fga2235__guest_5": {
+        "title": "Vendég Wi-Fi 5 GHz",
+        "description": "A letiltott, elkülönített vendégprofil ellenőrzött beállításai. WPA2 vagy vegyes WPA2/WPA3 titkosítás szükséges; a két kulcsmező egyező, érvényes értékét megőrizzük. A jelszó nem kerül HA-entitásba.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "vantiva_fga2235__guest_change": {
+        "title": "Vendég Wi-Fi: {setting}",
+        "description": "Sáv: {band}. A módosítás megszakíthatja a Wi-Fi kapcsolatot. Kizárólag vezetékesen végezd.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy módosítani szeretném."
+        }
+      },
+      "kaon_cg3000__init": {
+        "title": "KAON CG3000 beállítások",
+        "menu_options": {
+          "kaon_cg3000__interval": "Frissítési idő",
+          "kaon_cg3000__wifi_24": "Wi-Fi 2,4 GHz",
+          "kaon_cg3000__wifi_5": "Wi-Fi 5 GHz",
+          "kaon_cg3000__reboot": "modem újraindítása",
+          "kaon_cg3000__factory_reset": "Gyári visszaállítás",
+          "kaon_cg3000__reconnect": "Újracsatlakozás / új belépési adatok",
+          "kaon_cg3000__port_forward": "Porttovábbítás",
+          "kaon_cg3000__dmz": "DMZ"
+        }
+      },
+      "kaon_cg3000__interval": {
+        "title": "modem lekérdezési időköz",
+        "data": {
+          "scan_interval": "Frissítési idő (másodperc)"
+        }
+      },
+      "kaon_cg3000__wifi_24": {
+        "title": "Wi-Fi 2,4 GHz beállítások",
+        "description": "Válaszd ki a módosítandó, firmware által támogatott beállítást. A Band Steering a 2,4 és 5 GHz-es hálózatokat egyesíti. Biztonságosan csak a firmware-ben igazolt WPA2-Personal (PSK2/AES) mód támogatott.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_cg3000__wifi_5": {
+        "title": "Wi-Fi 5 GHz beállítások",
+        "description": "Önálló 5 GHz-es profil csak kikapcsolt Band Steering esetén módosítható.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_cg3000__wifi_change": {
+        "title": "Wi-Fi beállítás módosítása: {setting}",
+        "description": "{band} — {setting}. A módosítás megszakíthatja a Wi-Fi kapcsolatot. A modem friss űrlapját használjuk és a mentést visszaellenőrizzük. A jelszó nem kerül HA-entitásba vagy opciókba. Aktív Band Steering mellett a főhálózat neve és új jelszava mindkét sávra érvényes. A modem gyári felülete a Band Steering váltásakor a hálózatnevet is módosíthatja. Eltérő kulcsok/titkosítás esetén előbb külön állítsd be mindkét sávot.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy ezt a beállítást módosítani szeretném."
+        }
+      },
+      "kaon_cg3000__reboot": {
+        "title": "modem újraindítása",
+        "description": "A(z) {host} modem újraindítása ideiglenesen megszakítja az internetet és a hálózati kapcsolatot. A beállítások nem törlődnek.",
+        "data": {
+          "ack": "Megerősítem, hogy újra szeretném indítani az modem-t."
+        }
+      },
+      "kaon_cg3000__factory_reset": {
+        "title": "FIGYELEM: gyári visszaállítás",
+        "description": "A(z) {host} modem összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
+        "data": {
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+        }
+      },
+      "kaon_cg3000__reconnect": {
+        "title": "modem újracsatlakoztatása",
+        "description": "Add meg az új vagy gyári admin hozzáférést. A régi jelszó nincs előre kitöltve. Csak sikeres belépés után engedélyezzük ismét a lekérdezést.",
+        "data": {
+          "host": "modem IP-címe",
+          "username": "Admin felhasználónév",
+          "password": "Új vagy gyári admin jelszó",
+          "isolated": "Ellenőriztem, hogy ez a KAON modem, nem a fő router."
+        }
+      },
+      "kaon_cg3000__reconnect_certificate": {
+        "title": "Új TLS-tanúsítvány ellenőrzése",
+        "description": "Az modem SHA-256 tanúsítványujjlenyomata: {fingerprint}. Csak az ellenőrzött saját modem tanúsítványát fogadd el. Sikeres ellenőrzött belépés után újraindul a HA lekérése.",
+        "data": {
+          "approve": "Elfogadom az modem tanúsítványát."
+        }
+      },
+      "kaon_cg3000__port_forward": {
+        "title": "Porttovábbítás",
+        "menu_options": {
+          "kaon_cg3000__port_forward_list": "Szabályok megtekintése",
+          "kaon_cg3000__port_forward_add": "Szabály hozzáadása",
+          "kaon_cg3000__port_forward_delete": "Statikus szabály törlése"
+        }
+      },
+      "kaon_cg3000__port_forward_list": {
+        "title": "Mentett szabályok",
+        "description": "{rules}"
+      },
+      "kaon_cg3000__port_forward_add": {
+        "title": "Új porttovábbítás",
+        "description": "A cél csak a modem tényleges helyi alhálózatán lévő másik privát IPv4-eszköz lehet; egyetlen TCP vagy UDP port.",
+        "data": {
+          "description": "Szabály neve",
+          "protocol": "Protokoll",
+          "external_port": "Külső port",
+          "internal_client": "Belső eszköz IP-címe",
+          "internal_port": "Belső port"
+        }
+      },
+      "kaon_cg3000__port_forward_confirm": {
+        "title": "Porttovábbítás megerősítése",
+        "description": "A szabály {rule} az internet felől hozzáférhetővé teheti a helyi eszközt. Csak akkor engedélyezd, ha valóban ezt szeretnéd. A konfiguráció mentése nem igazolja a külső elérhetőséget.",
+        "data": {
+          "ack": "Kifejezetten kérem a szabály létrehozását."
+        }
+      },
+      "kaon_cg3000__port_forward_delete": {
+        "title": "Statikus szabály kiválasztása",
+        "data": {
+          "rule": "Szabály"
+        }
+      },
+      "kaon_cg3000__port_forward_delete_confirm": {
+        "title": "Szabály törlésének megerősítése",
+        "description": "{rule} törlése.",
+        "data": {
+          "ack": "Kifejezetten kérem ennek a szabálynak a törlését."
+        }
+      },
+      "kaon_cg3000__dmz": {
+        "title": "DMZ beállítása",
+        "description": "A DMZ az összes bejövő portot kiteheti a céleszköznek. A natív firmware üres célcímmel kapcsolja ki a tényleges DMZ-t; csak aktuális, privát LAN alhálózati célcím adható meg.",
+        "data": {
+          "enabled": "DMZ engedélyezése",
+          "destination": "Helyi eszköz IPv4-címe"
+        }
+      },
+      "kaon_cg3000__dmz_confirm": {
+        "title": "DMZ módosításának megerősítése",
+        "description": "Kért állapot: {enabled}, cél: {destination}. FIGYELEM: bekapcsolva a célzott helyi eszköz minden bejövő internetes portnak ki lehet téve; ezt csak akkor engedélyezd, ha valóban ezt szeretnéd. A konfiguráció mentése nem igazolja a külső elérhetőséget.",
+        "data": {
+          "ack": "Kifejezetten kérem a megadott DMZ módosítást."
+        }
+      },
+      "kaon_cg3006__init": {
+        "title": "KAON CG3006 beállítások",
+        "menu_options": {
+          "kaon_cg3006__interval": "Frissítési idő",
+          "kaon_cg3006__wifi_24": "Wi-Fi 2,4 GHz",
+          "kaon_cg3006__wifi_5": "Wi-Fi 5 GHz",
+          "kaon_cg3006__reboot": "modem újraindítása",
+          "kaon_cg3006__factory_reset": "Gyári visszaállítás",
+          "kaon_cg3006__reconnect": "Újracsatlakozás / új belépési adatok"
+        }
+      },
+      "kaon_cg3006__interval": {
+        "title": "modem lekérdezési időköz",
+        "data": {
+          "scan_interval": "Frissítési idő (másodperc)"
+        }
+      },
+      "kaon_cg3006__wifi_24": {
+        "title": "Wi-Fi 2,4 GHz beállítások",
+        "description": "Csak router módban, a Band Steering kikapcsolása után módosítható külön a 2,4/5 GHz profil. Engedélyezett WPA2, WPA3 és vegyes WPA2/WPA3 mód; a meglévő érvényes jelszót megőrizzük. A Band Steering átírhatja az SSID-ket. A váltás csak egyező titkosítású és jelszavú profilokkal engedélyezett. Vezetékes hozzáférés javasolt.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_cg3006__wifi_5": {
+        "title": "Wi-Fi 5 GHz beállítások",
+        "description": "Csak router módban, a Band Steering kikapcsolása után módosítható külön a 2,4/5 GHz profil. Engedélyezett WPA2, WPA3 és vegyes WPA2/WPA3 mód; a meglévő érvényes jelszót megőrizzük. A Band Steering átírhatja az SSID-ket. A váltás csak egyező titkosítású és jelszavú profilokkal engedélyezett. Vezetékes hozzáférés javasolt.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_cg3006__wifi_change": {
+        "title": "Wi-Fi beállítás módosítása: {setting}",
+        "description": "Csak router módban, a Band Steering kikapcsolása után módosítható külön a 2,4/5 GHz profil. Engedélyezett WPA2, WPA3 és vegyes WPA2/WPA3 mód; a meglévő érvényes jelszót megőrizzük. A Band Steering átírhatja az SSID-ket. A váltás csak egyező titkosítású és jelszavú profilokkal engedélyezett. Vezetékes hozzáférés javasolt.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy ezt a beállítást módosítani szeretném."
+        }
+      },
+      "kaon_cg3006__reboot": {
+        "title": "modem újraindítása",
+        "description": "A(z) {host} modem újraindítása ideiglenesen megszakítja az internetet és a hálózati kapcsolatot. A beállítások nem törlődnek.",
+        "data": {
+          "ack": "Megerősítem, hogy újra szeretném indítani az modem-t."
+        }
+      },
+      "kaon_cg3006__factory_reset": {
+        "title": "FIGYELEM: gyári visszaállítás",
+        "description": "A(z) {host} modem összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
+        "data": {
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+        }
+      },
+      "kaon_cg3006__reconnect": {
+        "title": "modem újracsatlakoztatása",
+        "description": "Add meg az új vagy gyári admin hozzáférést. A régi jelszó nincs előre kitöltve. Csak sikeres belépés után engedélyezzük ismét a lekérdezést.",
+        "data": {
+          "host": "modem IP-címe",
+          "username": "Admin felhasználónév",
+          "password": "Új vagy gyári admin jelszó",
+          "isolated": "Ellenőriztem, hogy ez a KAON modem, nem a fő router."
+        }
+      },
+      "kaon_cg3006__reconnect_certificate": {
+        "title": "Új TLS-tanúsítvány ellenőrzése",
+        "description": "A modem HTTPS (443) és WSS (8000) tanúsítványának azonos SHA-256 ujjlenyomata: {fingerprint}. Csak az ellenőrzött saját modem tanúsítványát fogadd el.",
+        "data": {
+          "approve": "Elfogadom az modem tanúsítványát."
+        }
+      },
+      "kaon_pg2380g__init": {
+        "title": "KAON PG2380G beállítások",
+        "menu_options": {
+          "kaon_pg2380g__interval": "Frissítési idő",
+          "kaon_pg2380g__wifi_24": "Wi-Fi 2,4 GHz",
+          "kaon_pg2380g__wifi_5": "Wi-Fi 5 GHz",
+          "kaon_pg2380g__reboot": "modem újraindítása",
+          "kaon_pg2380g__factory_reset": "Gyári visszaállítás",
+          "kaon_pg2380g__reconnect": "Újracsatlakozás / új belépési adatok",
+          "kaon_pg2380g__wifi_6": "Wi-Fi 6 GHz",
+          "kaon_pg2380g__port_forward": "Porttovábbítás",
+          "kaon_pg2380g__dmz": "DMZ",
+          "kaon_pg2380g__guest_24": "Vendég Wi-Fi 2,4 GHz",
+          "kaon_pg2380g__guest_5": "Vendég Wi-Fi 5 GHz",
+          "kaon_pg2380g__guest_6": "Vendég Wi-Fi 6 GHz"
+        }
+      },
+      "kaon_pg2380g__interval": {
+        "title": "modem lekérdezési időköz",
+        "data": {
+          "scan_interval": "Frissítési idő (másodperc)"
+        }
+      },
+      "kaon_pg2380g__wifi_24": {
+        "title": "Wi-Fi 2,4 GHz beállítások",
+        "description": "A fő hálózat neve és ellenőrzött titkosítása aktív Band Steering mellett is külön módosítható. Jelszó csak kikapcsolt Band Steering mellett írható.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_pg2380g__wifi_5": {
+        "title": "Wi-Fi 5 GHz beállítások",
+        "description": "A fő hálózat neve és ellenőrzött titkosítása aktív Band Steering mellett is külön módosítható. Jelszó csak kikapcsolt Band Steering mellett írható.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_pg2380g__wifi_change": {
+        "title": "Wi-Fi beállítás módosítása: {setting}",
+        "description": "A külön profil és a főhálózat módosítása csak igazolt PPP router módban, a Band Steering kikapcsolása után engedélyezett. A 6 GHz sáv kizárólag WPA3-Personal módot használ. A jelszó nem kerül HA-entitásba; vezetékes kapcsolat javasolt. Aktív Band Steering mellett a külön SSID/titkosítás módosítás eltérő profilokat eredményezhet, ezért a roaming nem feltétlenül működik. Jelszó csak kikapcsolt Band Steering mellett módosítható.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy ezt a beállítást módosítani szeretném."
+        }
+      },
+      "kaon_pg2380g__reboot": {
+        "title": "modem újraindítása",
+        "description": "A(z) {host} modem újraindítása ideiglenesen megszakítja az internetet és a hálózati kapcsolatot. A beállítások nem törlődnek.",
+        "data": {
+          "ack": "Megerősítem, hogy újra szeretném indítani az modem-t."
+        }
+      },
+      "kaon_pg2380g__factory_reset": {
+        "title": "FIGYELEM: gyári visszaállítás",
+        "description": "A(z) {host} modem összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
+        "data": {
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+        }
+      },
+      "kaon_pg2380g__reconnect": {
+        "title": "modem újracsatlakoztatása",
+        "description": "Add meg az új vagy gyári admin hozzáférést. A régi jelszó nincs előre kitöltve. Csak sikeres belépés után engedélyezzük ismét a lekérdezést.",
+        "data": {
+          "host": "modem IP-címe",
+          "username": "Admin felhasználónév",
+          "password": "Új vagy gyári admin jelszó"
+        }
+      },
+      "kaon_pg2380g__reconnect_certificate": {
+        "title": "Új TLS-tanúsítvány ellenőrzése",
+        "description": "A modem HTTPS-tanúsítványának SHA-256 ujjlenyomata: {fingerprint}. Csak az ellenőrzött saját modem tanúsítványát fogadd el.",
+        "data": {
+          "approve": "Elfogadom az modem tanúsítványát."
+        }
+      },
+      "kaon_pg2380g__wifi_6": {
+        "title": "Wi-Fi 6 GHz beállítások",
+        "description": "A fő hálózat neve és ellenőrzött titkosítása aktív Band Steering mellett is külön módosítható. Jelszó csak kikapcsolt Band Steering mellett írható.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_pg2380g__port_forward": {
+        "title": "Porttovábbítás",
+        "menu_options": {
+          "kaon_pg2380g__port_forward_list": "Szabályok megtekintése",
+          "kaon_pg2380g__port_forward_add": "Szabály hozzáadása",
+          "kaon_pg2380g__port_forward_delete": "Statikus szabály törlése"
+        }
+      },
+      "kaon_pg2380g__port_forward_list": {
+        "title": "Mentett szabályok",
+        "description": "{rules}"
+      },
+      "kaon_pg2380g__port_forward_add": {
+        "title": "Új porttovábbítás",
+        "description": "A cél csak a modem tényleges helyi alhálózatán lévő másik privát IPv4-eszköz lehet; egyetlen TCP vagy UDP port.",
+        "data": {
+          "description": "Szabály neve",
+          "protocol": "Protokoll",
+          "external_port": "Külső port",
+          "internal_client": "Belső eszköz IP-címe",
+          "internal_port": "Belső port"
+        }
+      },
+      "kaon_pg2380g__port_forward_confirm": {
+        "title": "Porttovábbítás megerősítése",
+        "description": "A szabály {rule} az internet felől hozzáférhetővé teheti a helyi eszközt. Csak akkor engedélyezd, ha valóban ezt szeretnéd. A konfiguráció mentése nem igazolja a külső elérhetőséget.",
+        "data": {
+          "ack": "Kifejezetten kérem a szabály létrehozását."
+        }
+      },
+      "kaon_pg2380g__port_forward_delete": {
+        "title": "Statikus szabály kiválasztása",
+        "data": {
+          "rule": "Szabály"
+        }
+      },
+      "kaon_pg2380g__port_forward_delete_confirm": {
+        "title": "Szabály törlésének megerősítése",
+        "description": "{rule} törlése.",
+        "data": {
+          "ack": "Kifejezetten kérem ennek a szabálynak a törlését."
+        }
+      },
+      "kaon_pg2380g__dmz": {
+        "title": "DMZ beállítása",
+        "description": "Jelenlegi állapot: {current}, cél: {destination}. A DMZ a célhelyi eszközt minden bejövő internetes portnak kiteheti. Csak igazolt PPP router módban elérhető. Alapértelmezésben nincs engedélyezve; üres cél csak kikapcsoláskor megengedett.",
+        "data": {
+          "enabled": "DMZ engedélyezése",
+          "destination": "Helyi eszköz IPv4-címe"
+        }
+      },
+      "kaon_pg2380g__dmz_confirm": {
+        "title": "DMZ módosításának megerősítése",
+        "description": "Kért állapot: {enabled}, cél: {destination}. FIGYELEM: bekapcsolva a célzott helyi eszköz minden bejövő internetes portnak ki lehet téve; ezt csak akkor engedélyezd, ha valóban ezt szeretnéd. A konfiguráció mentése nem igazolja a külső elérhetőséget.",
+        "data": {
+          "ack": "Kifejezetten kérem a megadott DMZ módosítást."
+        }
+      },
+      "kaon_pg2380g__guest_24": {
+        "title": "Vendég Wi-Fi 2,4 GHz",
+        "description": "A vendéghálózat a főhálózattól és a Band Steeringtől független. Csak igazolt PPP router mód és elkülönített br-guest profil esetén módosítható. A 6 GHz sáv kizárólag WPA3.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_pg2380g__guest_5": {
+        "title": "Vendég Wi-Fi 5 GHz",
+        "description": "A vendéghálózat a főhálózattól és a Band Steeringtől független. Csak igazolt PPP router mód és elkülönített br-guest profil esetén módosítható. A 6 GHz sáv kizárólag WPA3.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_pg2380g__guest_6": {
+        "title": "Vendég Wi-Fi 6 GHz",
+        "description": "A vendéghálózat a főhálózattól és a Band Steeringtől független. Csak igazolt PPP router mód és elkülönített br-guest profil esetén módosítható. A 6 GHz sáv kizárólag WPA3.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_pg2380g__guest_change": {
+        "title": "Vendég Wi-Fi módosítása: {setting}",
+        "description": "Sáv: {band}. A vendéghálózat elkülönítése megmarad. Vezetékes kapcsolat javasolt; jelszó nem kerül HA-entitásba.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy ezt a beállítást módosítani szeretném."
+        }
+      },
+      "kaon_pg2390g__init": {
+        "title": "KAON PG2390G beállítások",
+        "menu_options": {
+          "kaon_pg2390g__interval": "Frissítési idő",
+          "kaon_pg2390g__wifi_24": "Wi-Fi 2,4 GHz",
+          "kaon_pg2390g__wifi_5": "Wi-Fi 5 GHz",
+          "kaon_pg2390g__reboot": "modem újraindítása",
+          "kaon_pg2390g__factory_reset": "Gyári visszaállítás",
+          "kaon_pg2390g__reconnect": "Újracsatlakozás / új belépési adatok",
+          "kaon_pg2390g__port_forward": "Porttovábbítás",
+          "kaon_pg2390g__dmz": "DMZ",
+          "kaon_pg2390g__guest_24": "Vendég Wi-Fi 2,4 GHz",
+          "kaon_pg2390g__guest_5": "Vendég Wi-Fi 5 GHz"
+        }
+      },
+      "kaon_pg2390g__interval": {
+        "title": "modem lekérdezési időköz",
+        "data": {
+          "scan_interval": "Frissítési idő (másodperc)"
+        }
+      },
+      "kaon_pg2390g__wifi_24": {
+        "title": "Wi-Fi 2,4 GHz beállítások",
+        "description": "A fő hálózat neve és ellenőrzött titkosítása aktív Band Steering mellett is külön módosítható. Jelszó csak kikapcsolt Band Steering mellett írható.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_pg2390g__wifi_5": {
+        "title": "Wi-Fi 5 GHz beállítások",
+        "description": "A fő hálózat neve és ellenőrzött titkosítása aktív Band Steering mellett is külön módosítható. Jelszó csak kikapcsolt Band Steering mellett írható.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_pg2390g__wifi_change": {
+        "title": "Wi-Fi beállítás módosítása: {setting}",
+        "description": "KÍSÉRLETI: a tesztelt firmware webes felülete beállításmódosításkor és módosítás nélkül is megszakadt; a parancs eredménye nem mindig igazolható. Csak vezetékes helyi kapcsolatról, közvetlenül felügyelve használd. Nincs automatikus ismételt írás. Aktív Band Steering esetén a 2,4/5 GHz közös profilja módosul. Kikapcsolt steeringnél külön főhálózatok. A jelszó nem kerül HA-entitásba. Aktív Band Steering mellett a külön SSID/titkosítás módosítás eltérő profilokat eredményezhet, ezért a roaming nem feltétlenül működik. Jelszó csak kikapcsolt Band Steering mellett módosítható.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy ezt a beállítást módosítani szeretném."
+        }
+      },
+      "kaon_pg2390g__reboot": {
+        "title": "modem újraindítása",
+        "description": "A(z) {host} modem újraindítása ideiglenesen megszakítja az internetet és a hálózati kapcsolatot. A beállítások nem törlődnek. KÍSÉRLETI: a tesztelt firmware webes felülete beállításmódosításkor és módosítás nélkül is megszakadt; a parancs eredménye nem mindig igazolható. Csak vezetékes helyi kapcsolatról, közvetlenül felügyelve használd. Nincs automatikus ismételt írás.",
+        "data": {
+          "ack": "Megerősítem, hogy újra szeretném indítani az modem-t."
+        }
+      },
+      "kaon_pg2390g__factory_reset": {
+        "title": "FIGYELEM: gyári visszaállítás",
+        "description": "A(z) {host} modem összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot. KÍSÉRLETI: a tesztelt firmware webes felülete beállításmódosításkor és módosítás nélkül is megszakadt; a parancs eredménye nem mindig igazolható. Csak vezetékes helyi kapcsolatról, közvetlenül felügyelve használd. Nincs automatikus ismételt írás.",
+        "data": {
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+        }
+      },
+      "kaon_pg2390g__reconnect": {
+        "title": "modem újracsatlakoztatása",
+        "description": "Add meg az új vagy gyári admin hozzáférést. A régi jelszó nincs előre kitöltve. Csak sikeres belépés után engedélyezzük ismét a lekérdezést.",
+        "data": {
+          "host": "modem IP-címe",
+          "username": "Admin felhasználónév",
+          "password": "Új vagy gyári admin jelszó"
+        }
+      },
+      "kaon_pg2390g__reconnect_certificate": {
+        "title": "Új TLS-tanúsítvány ellenőrzése",
+        "description": "A modem HTTPS-tanúsítványának SHA-256 ujjlenyomata: {fingerprint}. Csak az ellenőrzött saját modem tanúsítványát fogadd el.",
+        "data": {
+          "approve": "Elfogadom az modem tanúsítványát."
+        }
+      },
+      "kaon_pg2390g__port_forward": {
+        "title": "Porttovábbítás",
+        "menu_options": {
+          "kaon_pg2390g__port_forward_list": "Szabályok megtekintése",
+          "kaon_pg2390g__port_forward_add": "Szabály hozzáadása",
+          "kaon_pg2390g__port_forward_delete": "Statikus szabály törlése"
+        }
+      },
+      "kaon_pg2390g__port_forward_list": {
+        "title": "Mentett szabályok",
+        "description": "{rules}"
+      },
+      "kaon_pg2390g__port_forward_add": {
+        "title": "Új porttovábbítás",
+        "description": "A cél csak a modem tényleges helyi alhálózatán lévő másik privát IPv4-eszköz lehet; egyetlen TCP vagy UDP port.",
+        "data": {
+          "description": "Szabály neve",
+          "protocol": "Protokoll",
+          "external_port": "Külső port",
+          "internal_client": "Belső eszköz IP-címe",
+          "internal_port": "Belső port"
+        }
+      },
+      "kaon_pg2390g__port_forward_confirm": {
+        "title": "Porttovábbítás megerősítése",
+        "description": "A szabály {rule} az internet felől hozzáférhetővé teheti a helyi eszközt. Csak akkor engedélyezd, ha valóban ezt szeretnéd. A konfiguráció mentése nem igazolja a külső elérhetőséget.",
+        "data": {
+          "ack": "Kifejezetten kérem a szabály létrehozását."
+        }
+      },
+      "kaon_pg2390g__port_forward_delete": {
+        "title": "Statikus szabály kiválasztása",
+        "data": {
+          "rule": "Szabály"
+        }
+      },
+      "kaon_pg2390g__port_forward_delete_confirm": {
+        "title": "Szabály törlésének megerősítése",
+        "description": "{rule} törlése.",
+        "data": {
+          "ack": "Kifejezetten kérem ennek a szabálynak a törlését."
+        }
+      },
+      "kaon_pg2390g__dmz": {
+        "title": "DMZ beállítása",
+        "description": "Jelenlegi állapot: {current}, cél: {destination}. A DMZ a célhelyi eszközt minden bejövő internetes portnak kiteheti. Csak igazolt router mód és helyi alhálózat esetén elérhető. Kikapcsoláskor a firmware megtartja a korábbi célcímet, de a DMZ megszűnik.",
+        "data": {
+          "enabled": "DMZ engedélyezése",
+          "destination": "Helyi eszköz IPv4-címe"
+        }
+      },
+      "kaon_pg2390g__dmz_confirm": {
+        "title": "DMZ módosításának megerősítése",
+        "description": "Kért állapot: {enabled}, cél: {destination}. FIGYELEM: bekapcsolva a célzott helyi eszköz minden bejövő internetes portnak ki lehet téve; ezt csak akkor engedélyezd, ha valóban ezt szeretnéd. A konfiguráció mentése nem igazolja a külső elérhetőséget.",
+        "data": {
+          "ack": "Kifejezetten kérem a megadott DMZ módosítást."
+        }
+      },
+      "kaon_pg2390g__guest_24": {
+        "title": "Vendég Wi-Fi 2,4 GHz",
+        "description": "A vendéghálózat a főhálózat Band Steeringjétől független. Csak elkülönített vendéghálózat módosítható router módban; bekapcsolásához a megfelelő főhálózat aktív állapota szükséges.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_pg2390g__guest_5": {
+        "title": "Vendég Wi-Fi 5 GHz",
+        "description": "A vendéghálózat a főhálózat Band Steeringjétől független. Csak elkülönített vendéghálózat módosítható router módban; bekapcsolásához a megfelelő főhálózat aktív állapota szükséges.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "kaon_pg2390g__guest_change": {
+        "title": "Vendég Wi-Fi módosítása: {setting}",
+        "description": "Sáv: {band}. A vendéghálózat elkülönítése megmarad. Vezetékes kapcsolat javasolt; jelszó nem kerül HA-entitásba.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy ezt a beállítást módosítani szeretném."
+        }
+      },
+      "sagemcom_fast5670__init": {
+        "title": "Sagemcom F@st 5670 beállítások",
+        "menu_options": {
+          "sagemcom_fast5670__interval": "Frissítési idő",
+          "sagemcom_fast5670__wifi_24": "Wi-Fi 2,4 GHz",
+          "sagemcom_fast5670__wifi_5": "Wi-Fi 5 GHz",
+          "sagemcom_fast5670__reboot": "modem újraindítása",
+          "sagemcom_fast5670__factory_reset": "Gyári visszaállítás",
+          "sagemcom_fast5670__reconnect": "Újracsatlakozás / új belépési adatok",
+          "sagemcom_fast5670__guest_24": "Vendég Wi-Fi 2,4 GHz",
+          "sagemcom_fast5670__guest_5": "Vendég Wi-Fi 5 GHz",
+          "sagemcom_fast5670__port_forward": "Porttovábbítás",
+          "sagemcom_fast5670__dmz": "DMZ"
+        }
+      },
+      "sagemcom_fast5670__interval": {
+        "title": "modem lekérdezési időköz",
+        "data": {
+          "scan_interval": "Frissítési idő (másodperc)"
+        }
+      },
+      "sagemcom_fast5670__wifi_24": {
+        "title": "Wi-Fi 2,4 GHz beállítások",
+        "description": "Csak ellenőrzött modem-beállítás módosítható. A Wi-Fi kapcsolat megszakadhat; a változtatást csak vezetékesen végezd. A jelszó nem kerül HA-entitásba.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "sagemcom_fast5670__wifi_5": {
+        "title": "Wi-Fi 5 GHz beállítások",
+        "description": "Csak ellenőrzött modem-beállítás módosítható. A Wi-Fi kapcsolat megszakadhat; a változtatást csak vezetékesen végezd. A jelszó nem kerül HA-entitásba.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "sagemcom_fast5670__wifi_change": {
+        "title": "Wi-Fi beállítás módosítása: {setting}",
+        "description": "Csak ellenőrzött modem-beállítás módosítható. A Wi-Fi kapcsolat megszakadhat; a változtatást csak vezetékesen végezd. A jelszó nem kerül HA-entitásba.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy ezt a beállítást módosítani szeretném."
+        }
+      },
+      "sagemcom_fast5670__reboot": {
+        "title": "modem újraindítása",
+        "description": "A(z) {host} modem újraindítása ideiglenesen megszakítja az internetet és a hálózati kapcsolatot. A beállítások nem törlődnek.",
+        "data": {
+          "ack": "Megerősítem, hogy újra szeretném indítani a modemet."
+        }
+      },
+      "sagemcom_fast5670__factory_reset": {
+        "title": "FIGYELEM: gyári visszaállítás",
+        "description": "A(z) {host} modem összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
+        "data": {
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+        }
+      },
+      "sagemcom_fast5670__reconnect": {
+        "title": "modem újracsatlakoztatása",
+        "description": "Add meg a saját modem helyi IPv4-címét és új belépési adatait.",
+        "data": {
+          "host": "modem IP-címe",
+          "username": "Admin felhasználónév",
+          "password": "Új vagy gyári admin jelszó"
+        }
+      },
+      "sagemcom_fast5670__guest_24": {
+        "title": "Vendég Wi-Fi 2,4 GHz",
+        "description": "A vendéghálózat külön alhálózaton működik. Jelen firmware-en a WPA2 név/jelszó és be-/kikapcsolás ellenőrzött; a titkosítás kijelzése csak olvasható.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "sagemcom_fast5670__guest_5": {
+        "title": "Vendég Wi-Fi 5 GHz",
+        "description": "A vendéghálózat külön alhálózaton működik. Jelen firmware-en a WPA2 név/jelszó és be-/kikapcsolás ellenőrzött; a titkosítás kijelzése csak olvasható.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "sagemcom_fast5670__guest_change": {
+        "title": "Vendég Wi-Fi módosítása: {setting}",
+        "description": "Sáv: {band}. A vendéghálózat külön alhálózatát megőrizzük, a jelszó nem kerül HA-entitásba.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy ezt a beállítást módosítani szeretném."
+        }
+      },
+      "sagemcom_fast5670__port_forward": {
+        "title": "Porttovábbítás",
+        "menu_options": {
+          "sagemcom_fast5670__port_forward_list": "Szabályok megtekintése",
+          "sagemcom_fast5670__port_forward_add": "Szabály hozzáadása",
+          "sagemcom_fast5670__port_forward_delete": "Statikus szabály törlése"
+        }
+      },
+      "sagemcom_fast5670__port_forward_list": {
+        "title": "Mentett szabályok",
+        "description": "{rules}"
+      },
+      "sagemcom_fast5670__port_forward_add": {
+        "title": "Új porttovábbítás",
+        "description": "Cél: a modem jelenlegi saját privát alhálózatán lévő másik IPv4-eszköz; egyetlen TCP port. UDP írás ezen a firmware-en nem igazolt.",
+        "data": {
+          "description": "Szabály neve",
+          "protocol": "Protokoll",
+          "external_port": "Külső port",
+          "internal_client": "Belső eszköz IP-címe",
+          "internal_port": "Belső port"
+        }
+      },
+      "sagemcom_fast5670__port_forward_confirm": {
+        "title": "Porttovábbítás megerősítése",
+        "description": "A szabály {rule} az internet felől hozzáférhetővé teheti a helyi eszközt. Csak akkor engedélyezd, ha valóban ezt szeretnéd. A konfiguráció mentése nem igazolja a külső elérhetőséget.",
+        "data": {
+          "ack": "Kifejezetten kérem a szabály létrehozását."
+        }
+      },
+      "sagemcom_fast5670__port_forward_delete": {
+        "title": "Statikus szabály kiválasztása",
+        "data": {
+          "rule": "Szabály"
+        }
+      },
+      "sagemcom_fast5670__port_forward_delete_confirm": {
+        "title": "Szabály törlésének megerősítése",
+        "description": "{rule} törlése.",
+        "data": {
+          "ack": "Kifejezetten kérem ennek a szabálynak a törlését."
+        }
+      },
+      "sagemcom_fast5670__dmz": {
+        "title": "DMZ beállítása",
+        "description": "Jelenlegi állapot: {current}, cél: {destination}. A DMZ a célhelyi eszközt minden bejövő internetes portnak kiteheti. Csak igazolt PPP router módban elérhető. Alapértelmezésben nincs engedélyezve; üres cél csak kikapcsoláskor megengedett.",
+        "data": {
+          "enabled": "DMZ engedélyezése",
+          "destination": "Helyi eszköz IPv4-címe"
+        }
+      },
+      "sagemcom_fast5670__dmz_confirm": {
+        "title": "DMZ módosításának megerősítése",
+        "description": "Kért állapot: {enabled}, cél: {destination}. FIGYELEM: bekapcsolva a célzott helyi eszköz minden bejövő internetes portnak ki lehet téve; ezt csak akkor engedélyezd, ha valóban ezt szeretnéd. A konfiguráció mentése nem igazolja a külső elérhetőséget.",
+        "data": {
+          "ack": "Kifejezetten kérem a megadott DMZ módosítást."
+        }
+      },
+      "sagemcom_fast5655v2__init": {
+        "title": "Sagemcom F@st 5655v2 beállítások",
+        "menu_options": {
+          "sagemcom_fast5655v2__interval": "Frissítési idő",
+          "sagemcom_fast5655v2__wifi_24": "Wi-Fi 2,4 GHz",
+          "sagemcom_fast5655v2__wifi_5": "Wi-Fi 5 GHz",
+          "sagemcom_fast5655v2__reboot": "modem újraindítása",
+          "sagemcom_fast5655v2__factory_reset": "Gyári visszaállítás",
+          "sagemcom_fast5655v2__reconnect": "Újracsatlakozás / új belépési adatok",
+          "sagemcom_fast5655v2__guest_24": "Vendég Wi-Fi 2,4 GHz",
+          "sagemcom_fast5655v2__guest_5": "Vendég Wi-Fi 5 GHz",
+          "sagemcom_fast5655v2__port_forward": "Porttovábbítás",
+          "sagemcom_fast5655v2__dmz": "DMZ"
+        }
+      },
+      "sagemcom_fast5655v2__interval": {
+        "title": "modem lekérdezési időköz",
+        "data": {
+          "scan_interval": "Frissítési idő (másodperc)"
+        }
+      },
+      "sagemcom_fast5655v2__wifi_24": {
+        "title": "Wi-Fi 2,4 GHz beállítások",
+        "description": "Csak ellenőrzött modem-beállítás módosítható. A Wi-Fi kapcsolat megszakadhat; a változtatást csak vezetékesen végezd. A jelszó nem kerül HA-entitásba.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "sagemcom_fast5655v2__wifi_5": {
+        "title": "Wi-Fi 5 GHz beállítások",
+        "description": "Csak ellenőrzött modem-beállítás módosítható. A Wi-Fi kapcsolat megszakadhat; a változtatást csak vezetékesen végezd. A jelszó nem kerül HA-entitásba.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "sagemcom_fast5655v2__wifi_change": {
+        "title": "Wi-Fi beállítás módosítása: {setting}",
+        "description": "Csak ellenőrzött modem-beállítás módosítható. A Wi-Fi kapcsolat megszakadhat; a változtatást csak vezetékesen végezd. A jelszó nem kerül HA-entitásba. Bekapcsolt Band Steering esetén a sávok külön beállítása nem kapcsolja ki a Band Steeringet, de eltérő hálózatnév vagy titkosítás mellett nem biztos, hogy működik. WPA/WPA2 a régebbi és gyengébb titkosítás; WPA2 ajánlott.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy ezt a beállítást módosítani szeretném."
+        }
+      },
+      "sagemcom_fast5655v2__reboot": {
+        "title": "modem újraindítása",
+        "description": "A(z) {host} modem újraindítása ideiglenesen megszakítja az internetet és a hálózati kapcsolatot. A beállítások nem törlődnek.",
+        "data": {
+          "ack": "Megerősítem, hogy újra szeretném indítani a modemet."
+        }
+      },
+      "sagemcom_fast5655v2__factory_reset": {
+        "title": "FIGYELEM: gyári visszaállítás",
+        "description": "A(z) {host} modem összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
+        "data": {
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+        }
+      },
+      "sagemcom_fast5655v2__reconnect": {
+        "title": "modem újracsatlakoztatása",
+        "description": "Add meg a saját modem helyi IPv4-címét és új belépési adatait.",
+        "data": {
+          "host": "modem IP-címe",
+          "username": "Admin felhasználónév",
+          "password": "Új vagy gyári admin jelszó"
+        }
+      },
+      "sagemcom_fast5655v2__guest_24": {
+        "title": "Vendég Wi-Fi 2,4 GHz",
+        "description": "A letiltott, elkülönített WPA2 vendégprofil neve és jelszava módosítható. A két vendéghálózat külön kapcsolóval kapcsolható. A titkosítás nem módosítható.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "sagemcom_fast5655v2__guest_5": {
+        "title": "Vendég Wi-Fi 5 GHz",
+        "description": "A letiltott, elkülönített WPA2 vendégprofil neve és jelszava módosítható. A két vendéghálózat külön kapcsolóval kapcsolható. A titkosítás nem módosítható.",
+        "data": {
+          "setting": "Módosítandó beállítás"
+        }
+      },
+      "sagemcom_fast5655v2__guest_change": {
+        "title": "Vendég Wi-Fi módosítása: {setting}",
+        "description": "Sáv: {band}. A vendégprofil csak kikapcsolt, elkülönített állapotban módosítható. Jelszó nem kerül HA-entitásba.",
+        "data": {
+          "value": "Új érték",
+          "ack": "Megerősítem, hogy ezt a beállítást módosítani szeretném."
+        }
+      },
+      "sagemcom_fast5655v2__port_forward": {
+        "title": "Porttovábbítás",
+        "menu_options": {
+          "sagemcom_fast5655v2__port_forward_list": "Szabályok megtekintése",
+          "sagemcom_fast5655v2__port_forward_add": "Szabály hozzáadása",
+          "sagemcom_fast5655v2__port_forward_delete": "Statikus szabály törlése",
+          "sagemcom_fast5655v2__port_forward_edit": "Szabály neve / be- vagy kikapcsolása"
+        }
+      },
+      "sagemcom_fast5655v2__port_forward_list": {
+        "title": "Mentett szabályok",
+        "description": "{rules}"
+      },
+      "sagemcom_fast5655v2__port_forward_add": {
+        "title": "Új porttovábbítás",
+        "description": "Cél: a modem jelenlegi privát alhálózatán lévő másik IPv4-eszköz; egyetlen TCP vagy UDP port.",
+        "data": {
+          "description": "Szabály neve",
+          "protocol": "Protokoll",
+          "external_port": "Külső port",
+          "internal_client": "Belső eszköz IP-címe",
+          "internal_port": "Belső port"
+        }
+      },
+      "sagemcom_fast5655v2__port_forward_confirm": {
+        "title": "Porttovábbítás megerősítése",
+        "description": "A szabály {rule} az internet felől hozzáférhetővé teheti a helyi eszközt. Csak akkor engedélyezd, ha valóban ezt szeretnéd. A konfiguráció mentése nem igazolja a külső elérhetőséget.",
+        "data": {
+          "ack": "Kifejezetten kérem a szabály létrehozását."
+        }
+      },
+      "sagemcom_fast5655v2__port_forward_delete": {
+        "title": "Statikus szabály kiválasztása",
+        "data": {
+          "rule": "Szabály"
+        }
+      },
+      "sagemcom_fast5655v2__port_forward_delete_confirm": {
+        "title": "Szabály törlésének megerősítése",
+        "description": "{rule} törlése.",
+        "data": {
+          "ack": "Kifejezetten kérem ennek a szabálynak a törlését."
+        }
+      },
+      "sagemcom_fast5655v2__dmz": {
+        "title": "DMZ beállítása",
+        "description": "Jelenlegi állapot: {current}, cél: {destination}. A DMZ a célhelyi eszközt minden bejövő internetes portnak kiteheti. Csak igazolt PPP router módban elérhető. Alapértelmezésben nincs engedélyezve; üres cél csak kikapcsoláskor megengedett.",
+        "data": {
+          "enabled": "DMZ engedélyezése",
+          "destination": "Helyi eszköz IPv4-címe"
+        }
+      },
+      "sagemcom_fast5655v2__dmz_confirm": {
+        "title": "DMZ módosításának megerősítése",
+        "description": "Kért állapot: {enabled}, cél: {destination}. FIGYELEM: bekapcsolva a célzott helyi eszköz minden bejövő internetes portnak ki lehet téve; ezt csak akkor engedélyezd, ha valóban ezt szeretnéd. A konfiguráció mentése nem igazolja a külső elérhetőséget.",
+        "data": {
+          "ack": "Kifejezetten kérem a megadott DMZ módosítást."
+        }
+      },
+      "sagemcom_fast5655v2__port_forward_edit": {
+        "title": "Szabály kiválasztása",
+        "data": {
+          "rule": "Szabály"
+        }
+      },
+      "sagemcom_fast5655v2__port_forward_edit_confirm": {
+        "title": "Szabály módosítása",
+        "description": "{rule}. A bekapcsolás kiteheti a helyi eszközt az internetnek.",
+        "data": {
+          "description": "Szabály neve",
+          "enabled": "Engedélyezett",
+          "ack": "Megerősítem a módosítást"
+        }
+      },
+      "sagemcom_fast5670__reconnect_http_approval": {
+        "title": "Megváltozott a helyi kezelőfelület azonosítója",
+        "description": "A helyi kezelőfelület ellenőrzött új azonosítója: {identity}. Csak a saját modem esetén hagyd jóvá.",
+        "data": {
+          "approve": "Jóváhagyom az ellenőrzött új azonosítót"
+        }
+      },
+      "sagemcom_fast5655v2__reconnect_http_approval": {
+        "title": "Megváltozott a helyi kezelőfelület azonosítója",
+        "description": "A helyi kezelőfelület ellenőrzött új azonosítója: {identity}. Csak a saját modem esetén hagyd jóvá.",
+        "data": {
+          "approve": "Jóváhagyom az ellenőrzött új azonosítót"
+        }
+      },
+      "sagemcom_fast3896__reconnect": {
+        "title": "Modem újracsatlakoztatása",
+        "data": {
+          "host": "Modem helyi IP-címe",
+          "username": "Admin felhasználónév",
+          "password": "Admin jelszó"
+        }
+      },
+      "sagemcom_fast3896__reconnect_certificate": {
+        "title": "Új tanúsítvány",
+        "description": "Csak ellenőrzött saját modem esetén hagyd jóvá: {fingerprint}",
+        "data": {
+          "approve": "Jóváhagyom"
+        }
+      }
+    },
+    "error": {
+      "sagemcom_fast3896__wifi_confirm": "A folytatáshoz erősítsd meg a módosítást.",
+      "sagemcom_fast3896__wifi_invalid_value": "Érvénytelen hálózatnév vagy jelszó.",
+      "sagemcom_fast3896__wifi_rejected": "A modem nem fogadta el a módosítást.",
+      "sagemcom_fast3896__wifi_security_mode": "Jelszócsere jelenleg csak WPA2-Personal módnál támogatott.",
+      "sagemcom_fast3896__wifi_unavailable": "A modem vagy a kiválasztott Wi-Fi sáv nem érhető el.",
+      "sagemcom_fast3896__factory_confirm": "A gyári visszaállításhoz kötelező a megerősítés.",
+      "sagemcom_fast3896__confirm_required": "Jóváhagyás szükséges.",
+      "sagemcom_fast3896__nat_invalid": "A szabály adatai érvénytelenek vagy a cél nem a helyi alhálózaton van.",
+      "sagemcom_fast3896__dmz_invalid": "Érvénytelen célcím. Csak a helyi alhálózat másik privát IPv4-eszköze engedélyezett.",
+      "technicolor_fga2233__confirm_required": "A művelethez a megerősítő jelölőnégyzet bejelölése szükséges.",
+      "technicolor_fga2233__invalid_input": "Helyi IPv4-cím és belépési adatok szükségesek.",
+      "technicolor_fga2233__cannot_connect": "Az ONT nem érhető el.",
+      "vantiva_fga2235__confirm_required": "A művelethez a megerősítő jelölőnégyzet bejelölése szükséges.",
+      "vantiva_fga2235__invalid_input": "Helyi IPv4-cím és belépési adatok szükségesek.",
+      "vantiva_fga2235__cannot_connect": "Az ONT nem érhető el.",
+      "kaon_cg3000__confirm_required": "A művelethez a megerősítő jelölőnégyzet bejelölése szükséges.",
+      "kaon_cg3000__invalid_input": "Helyi IPv4-cím és belépési adatok szükségesek.",
+      "kaon_cg3000__cannot_connect": "Az modem nem érhető el.",
+      "kaon_cg3000__isolation_required": "Erősítsd meg a modem elkülönített, ellenőrzött elérését.",
+      "kaon_cg3000__nat_invalid": "A szabály adatai érvénytelenek vagy a cél nem a helyi alhálózaton van.",
+      "kaon_cg3000__dmz_invalid": "Érvénytelen célcím. Csak a helyi alhálózat másik privát IPv4-eszköze engedélyezett.",
+      "kaon_cg3006__confirm_required": "A művelethez a megerősítő jelölőnégyzet bejelölése szükséges.",
+      "kaon_cg3006__invalid_input": "Helyi IPv4-cím és belépési adatok szükségesek.",
+      "kaon_cg3006__cannot_connect": "Az modem nem érhető el.",
+      "kaon_cg3006__isolation_required": "Erősítsd meg a modem elkülönített, ellenőrzött elérését.",
+      "kaon_pg2380g__confirm_required": "A művelethez a megerősítő jelölőnégyzet bejelölése szükséges.",
+      "kaon_pg2380g__invalid_input": "Helyi IPv4-cím és belépési adatok szükségesek.",
+      "kaon_pg2380g__cannot_connect": "Az modem nem érhető el.",
+      "kaon_pg2380g__isolation_required": "Erősítsd meg a modem elkülönített, ellenőrzött elérését.",
+      "kaon_pg2380g__nat_invalid": "A szabály adatai érvénytelenek vagy a cél nem a helyi alhálózaton van.",
+      "kaon_pg2380g__dmz_invalid": "Érvénytelen célcím. Csak a helyi alhálózat másik privát IPv4-eszköze engedélyezett.",
+      "kaon_pg2390g__confirm_required": "A művelethez a megerősítő jelölőnégyzet bejelölése szükséges.",
+      "kaon_pg2390g__invalid_input": "Helyi IPv4-cím és belépési adatok szükségesek.",
+      "kaon_pg2390g__cannot_connect": "Az modem nem érhető el.",
+      "kaon_pg2390g__isolation_required": "Erősítsd meg a modem elkülönített, ellenőrzött elérését.",
+      "kaon_pg2390g__nat_invalid": "A szabály adatai érvénytelenek vagy a cél nem a helyi alhálózaton van.",
+      "kaon_pg2390g__dmz_invalid": "Érvénytelen célcím. Csak a helyi alhálózat másik privát IPv4-eszköze engedélyezett.",
+      "sagemcom_fast5670__confirm_required": "A művelethez a megerősítő jelölőnégyzet bejelölése szükséges.",
+      "sagemcom_fast5670__invalid_input": "Helyi IPv4-cím és belépési adatok szükségesek.",
+      "sagemcom_fast5670__cannot_connect": "A modem nem érhető el.",
+      "sagemcom_fast5670__isolation_required": "Erősítsd meg a modem elkülönített, ellenőrzött elérését.",
+      "sagemcom_fast5670__nat_invalid": "A szabály adatai érvénytelenek vagy a cél nem a helyi alhálózaton van.",
+      "sagemcom_fast5670__dmz_invalid": "Érvénytelen célcím. Csak a helyi alhálózat másik privát IPv4-eszköze engedélyezett.",
+      "sagemcom_fast5655v2__confirm_required": "A művelethez a megerősítő jelölőnégyzet bejelölése szükséges.",
+      "sagemcom_fast5655v2__invalid_input": "Helyi IPv4-cím és belépési adatok szükségesek.",
+      "sagemcom_fast5655v2__cannot_connect": "A modem nem érhető el.",
+      "sagemcom_fast5655v2__isolation_required": "Erősítsd meg a modem elkülönített, ellenőrzött elérését.",
+      "sagemcom_fast5655v2__nat_invalid": "A szabály adatai érvénytelenek vagy a cél nem a helyi alhálózaton van.",
+      "sagemcom_fast5655v2__dmz_invalid": "Érvénytelen célcím. Csak a helyi alhálózat másik privát IPv4-eszköze engedélyezett."
+    },
+    "abort": {
+      "sagemcom_fast3896__wifi_router_only": "A Wi-Fi beállításai csak ellenőrzött router módban érhetők el. Bridge módban nem történik módosítás.",
+      "sagemcom_fast3896__wifi_ssid_applied": "A modem visszaigazolta az új hálózatnevet.",
+      "sagemcom_fast3896__wifi_password_acknowledged": "A modem elfogadta a jelszó módosítási parancsot. Az új jelszóval ellenőrizd a csatlakozást.",
+      "sagemcom_fast3896__wifi_uncertain": "A módosítás eredménye nem igazolható. Ellenőrizd a modem kezelőfelületét vagy az új Wi-Fi adatokat, ne ismételd automatikusan.",
+      "sagemcom_fast3896__factory_acknowledged": "A modem elfogadta a gyári visszaállítást. Várj az újraindulására, majd szükség esetén add meg az új belépési adatokat.",
+      "sagemcom_fast3896__factory_uncertain": "A gyári visszaállítás eredménye nem igazolható. Várj és ellenőrizd a modem állapotát; ne ismételd automatikusan.",
+      "sagemcom_fast3896__factory_unavailable": "A modem nem elérhető vagy az adat nem friss. Nem indítottam gyári visszaállítást.",
+      "sagemcom_fast3896__factory_unsupported": "A Telekom F@st 3896 firmware nem igazolható. A gyári visszaállítás tiltva.",
+      "sagemcom_fast3896__wifi_advanced_unavailable": "A modem nem adott egyértelmű támogatott beállítást.",
+      "sagemcom_fast3896__wifi_advanced_applied": "A modem visszaigazolta a módosítást.",
+      "sagemcom_fast3896__nat_unavailable": "Nem elérhető, nem igazolt, ütköző vagy megváltozott szabály; nem ismétlünk parancsot.",
+      "sagemcom_fast3896__nat_uncertain": "A mentés eredménye bizonytalan. Ellenőrizd a modem szabálylistáját; ne ismételd automatikusan.",
+      "sagemcom_fast3896__nat_none": "Nincs törölhető statikus szabály.",
+      "sagemcom_fast3896__nat_success": "A modem konfigurációjában visszaellenőrizve. A külső elérhetőséget nem vizsgáltuk.",
+      "sagemcom_fast3896__dmz_unavailable": "DMZ nem elérhető, vagy a cél/üzemmód nem igazolt.",
+      "sagemcom_fast3896__dmz_uncertain": "A DMZ mentése bizonytalan. Ellenőrizd a modem állapotát; ne ismételd automatikusan.",
+      "sagemcom_fast3896__dmz_success": "A DMZ állapotát visszaellenőriztük a modem konfigurációjában. A külső elérhetőséget nem vizsgáltuk.",
+      "sagemcom_fast3896__guest_unavailable": "A vendégprofil nem érhető el vagy az elkülönítése nem igazolt.",
+      "technicolor_fga2233__wifi_unavailable": "A beállítás nem módosítható az aktuális firmware-hez, vagy a modem nem elérhető. Aktív Band Steering mellett az 5 GHz-es profil nem állítható külön.",
+      "technicolor_fga2233__wifi_uncertain": "A mentés eredménye bizonytalan. Ellenőrizd a modem állapotát és frissítsd az adatokat; ne ismételd automatikusan a mentést.",
+      "technicolor_fga2233__maintenance_unavailable": "A modem nem biztosít ellenőrzött karbantartási műveletet, vagy nem érhető el. Nem küldtünk új parancsot.",
+      "technicolor_fga2233__factory_reset_accepted": "A modem elfogadta a gyári visszaállítási parancsot. Várj az újraindulására. A HA nem próbálkozik a régi belépési adatokkal; a modem ellenőrzése után válaszd az Újracsatlakozás menüpontot.",
+      "technicolor_fga2233__factory_reset_uncertain": "A gyári visszaállítási parancs eredménye bizonytalan. Lehet, hogy az ONT újraindul. Ne ismételd automatikusan! A HA leállította a régi adatokkal történő lekérdezést.",
+      "technicolor_fga2233__reboot_accepted": "Az újraindítási parancsot a modem elfogadta. Várj az újraindulásra.",
+      "technicolor_fga2233__reboot_uncertain": "Az újraindítás eredménye bizonytalan. Várj, és ellenőrizd a kapcsolatot; ne ismételd automatikusan.",
+      "technicolor_fga2233__reset_pending": "A gyári visszaállítás miatt az integráció lekérdezései szünetelnek. Ellenőrizd a modemet és válaszd az Újracsatlakozás menüpontot.",
+      "technicolor_fga2233__reconnect_success": "A modem új adatokkal elérhető. A lekérdezés újraindul.",
+      "technicolor_fga2233__reconnect_failed": "Az ONT elérése vagy az ellenőrzött belépés sikertelen. A régi adatok és a szüneteltetés nem változtak.",
+      "technicolor_fga2233__reconnect_invalid_auth": "A megadott új admin adatok érvénytelenek. A korábbi beállítások nem változtak.",
+      "technicolor_fga2233__reconnect_duplicate": "Másik ONT integráció már használja ezt a címet.",
+      "vantiva_fga2235__wifi_unavailable": "A beállítás nem módosítható az aktuális firmware-hez, vagy a modem nem elérhető. Aktív Band Steering mellett az 5 GHz-es profil nem állítható külön.",
+      "vantiva_fga2235__wifi_uncertain": "A mentés eredménye bizonytalan. Ellenőrizd a modem állapotát és frissítsd az adatokat; ne ismételd automatikusan a mentést.",
+      "vantiva_fga2235__maintenance_unavailable": "A modem nem biztosít ellenőrzött karbantartási műveletet, vagy nem érhető el. Nem küldtünk új parancsot.",
+      "vantiva_fga2235__factory_reset_accepted": "A modem elfogadta a gyári visszaállítási parancsot. Várj az újraindulására. A HA nem próbálkozik a régi belépési adatokkal; a modem ellenőrzése után válaszd az Újracsatlakozás menüpontot.",
+      "vantiva_fga2235__factory_reset_uncertain": "A gyári visszaállítási parancs eredménye bizonytalan. Lehet, hogy az ONT újraindul. Ne ismételd automatikusan! A HA leállította a régi adatokkal történő lekérdezést.",
+      "vantiva_fga2235__reboot_accepted": "Az újraindítási parancsot a modem elfogadta. Várj az újraindulásra.",
+      "vantiva_fga2235__reboot_uncertain": "Az újraindítás eredménye bizonytalan. Várj, és ellenőrizd a kapcsolatot; ne ismételd automatikusan.",
+      "vantiva_fga2235__reset_pending": "A gyári visszaállítás miatt az integráció lekérdezései szünetelnek. Ellenőrizd a modemet és válaszd az Újracsatlakozás menüpontot.",
+      "vantiva_fga2235__reconnect_success": "A modem új adatokkal elérhető. A lekérdezés újraindul.",
+      "vantiva_fga2235__reconnect_failed": "Az ONT elérése vagy az ellenőrzött belépés sikertelen. A régi adatok és a szüneteltetés nem változtak.",
+      "vantiva_fga2235__reconnect_invalid_auth": "A megadott új admin adatok érvénytelenek. A korábbi beállítások nem változtak.",
+      "vantiva_fga2235__reconnect_duplicate": "Másik ONT integráció már használja ezt a címet.",
+      "kaon_cg3000__wifi_unavailable": "A beállítás nem módosítható az aktuális firmware-hez, vagy a modem nem elérhető. Aktív Band Steering mellett az 5 GHz-es profil nem állítható külön.",
+      "kaon_cg3000__wifi_uncertain": "A mentés eredménye bizonytalan. Ellenőrizd a modem állapotát és frissítsd az adatokat; ne ismételd automatikusan a mentést.",
+      "kaon_cg3000__maintenance_unavailable": "A modem nem biztosít ellenőrzött karbantartási műveletet, vagy nem érhető el. Nem küldtünk új parancsot.",
+      "kaon_cg3000__factory_reset_accepted": "A modem elfogadta a gyári visszaállítási parancsot. Várj az újraindulására. A HA nem próbálkozik a régi belépési adatokkal; a modem ellenőrzése után válaszd az Újracsatlakozás menüpontot.",
+      "kaon_cg3000__factory_reset_uncertain": "A gyári visszaállítási parancs eredménye bizonytalan. Lehet, hogy az modem újraindul. Ne ismételd automatikusan! A HA leállította a régi adatokkal történő lekérdezést.",
+      "kaon_cg3000__reboot_accepted": "Az újraindítási parancsot a modem elfogadta. Várj az újraindulásra.",
+      "kaon_cg3000__reboot_uncertain": "Az újraindítás eredménye bizonytalan. Várj, és ellenőrizd a kapcsolatot; ne ismételd automatikusan.",
+      "kaon_cg3000__reset_pending": "A gyári visszaállítás miatt az integráció lekérdezései szünetelnek. Ellenőrizd a modemet és válaszd az Újracsatlakozás menüpontot.",
+      "kaon_cg3000__reconnect_success": "A modem új adatokkal elérhető. A lekérdezés újraindul.",
+      "kaon_cg3000__reconnect_failed": "Az modem elérése vagy az ellenőrzött belépés sikertelen. A régi adatok és a szüneteltetés nem változtak.",
+      "kaon_cg3000__reconnect_invalid_auth": "A megadott új admin adatok érvénytelenek. A korábbi beállítások nem változtak.",
+      "kaon_cg3000__reconnect_duplicate": "Másik modem integráció már használja ezt a címet.",
+      "kaon_cg3000__nat_unavailable": "Nem elérhető, nem igazolt, ütköző vagy megváltozott szabály; nem ismétlünk parancsot.",
+      "kaon_cg3000__nat_uncertain": "A mentés eredménye bizonytalan. Ellenőrizd a modem szabálylistáját; ne ismételd automatikusan.",
+      "kaon_cg3000__nat_none": "Nincs törölhető statikus szabály.",
+      "kaon_cg3000__nat_success": "A modem konfigurációjában visszaellenőrizve. A külső elérhetőséget nem vizsgáltuk.",
+      "kaon_cg3000__dmz_unavailable": "DMZ nem elérhető, vagy a cél/üzemmód nem igazolt.",
+      "kaon_cg3000__dmz_uncertain": "A DMZ mentése bizonytalan. Ellenőrizd a modem állapotát; ne ismételd automatikusan.",
+      "kaon_cg3000__dmz_success": "A DMZ állapotát visszaellenőriztük a modem konfigurációjában. A külső elérhetőséget nem vizsgáltuk.",
+      "kaon_cg3006__wifi_unavailable": "A beállítás nem igazolt vagy nem elérhető. Aktív Band Steering mellett a profil külön nem állítható, az eltérő jelszót/titkosítást először külön kell egységesíteni.",
+      "kaon_cg3006__wifi_uncertain": "A mentés eredménye bizonytalan. Ellenőrizd a modem állapotát és frissítsd az adatokat; ne ismételd automatikusan a mentést.",
+      "kaon_cg3006__maintenance_unavailable": "A modem nem biztosít ellenőrzött karbantartási műveletet, vagy nem érhető el. Nem küldtünk új parancsot.",
+      "kaon_cg3006__factory_reset_accepted": "A modem elfogadta a gyári visszaállítási parancsot. Várj az újraindulására. A HA nem próbálkozik a régi belépési adatokkal; a modem ellenőrzése után válaszd az Újracsatlakozás menüpontot.",
+      "kaon_cg3006__factory_reset_uncertain": "A gyári visszaállítási parancs eredménye bizonytalan. Lehet, hogy az modem újraindul. Ne ismételd automatikusan! A HA leállította a régi adatokkal történő lekérdezést.",
+      "kaon_cg3006__reboot_accepted": "Az újraindítási parancsot a modem elfogadta. Várj az újraindulásra.",
+      "kaon_cg3006__reboot_uncertain": "A parancs elküldése után a modem válasza megszakadt. Ellenőrizd az újraindulás után; ne ismételd automatikusan.",
+      "kaon_cg3006__reset_pending": "A gyári visszaállítás miatt az integráció lekérdezései szünetelnek. Ellenőrizd a modemet és válaszd az Újracsatlakozás menüpontot.",
+      "kaon_cg3006__reconnect_success": "A modem új adatokkal elérhető. A lekérdezés újraindul.",
+      "kaon_cg3006__reconnect_failed": "Az modem elérése vagy az ellenőrzött belépés sikertelen. A régi adatok és a szüneteltetés nem változtak.",
+      "kaon_cg3006__reconnect_invalid_auth": "A megadott új admin adatok érvénytelenek. A korábbi beállítások nem változtak.",
+      "kaon_cg3006__reconnect_duplicate": "Másik modem integráció már használja ezt a címet.",
+      "kaon_pg2380g__wifi_unavailable": "A módosítás nem érhető el vagy nem igazolt. Kapcsold ki a Band Steeringet az önálló profilokhoz; engedélyezés előtt a 2,4/5 GHz profil titkosításának és jelszavának egyeznie kell.",
+      "kaon_pg2380g__wifi_uncertain": "A mentés eredménye bizonytalan. Ellenőrizd a modem állapotát és frissítsd az adatokat; ne ismételd automatikusan a mentést.",
+      "kaon_pg2380g__maintenance_unavailable": "A modem nem biztosít ellenőrzött karbantartási műveletet, vagy nem érhető el. Nem küldtünk új parancsot.",
+      "kaon_pg2380g__factory_reset_accepted": "A modem elfogadta a gyári visszaállítási parancsot. Várj az újraindulására. A HA nem próbálkozik a régi belépési adatokkal; a modem ellenőrzése után válaszd az Újracsatlakozás menüpontot.",
+      "kaon_pg2380g__factory_reset_uncertain": "A gyári visszaállítási parancs eredménye bizonytalan. Lehet, hogy az modem újraindul. Ne ismételd automatikusan! A HA leállította a régi adatokkal történő lekérdezést.",
+      "kaon_pg2380g__reboot_accepted": "Az újraindítási parancsot a modem elfogadta. Várj az újraindulásra.",
+      "kaon_pg2380g__reboot_uncertain": "A parancs elküldése után a modem válasza megszakadt. Ellenőrizd az újraindulás után; ne ismételd automatikusan.",
+      "kaon_pg2380g__reset_pending": "A gyári visszaállítás miatt az integráció lekérdezései szünetelnek. Ellenőrizd a modemet és válaszd az Újracsatlakozás menüpontot.",
+      "kaon_pg2380g__reconnect_success": "A modem új adatokkal elérhető. A lekérdezés újraindul.",
+      "kaon_pg2380g__reconnect_failed": "Az modem elérése vagy az ellenőrzött belépés sikertelen. A régi adatok és a szüneteltetés nem változtak.",
+      "kaon_pg2380g__reconnect_invalid_auth": "A megadott új admin adatok érvénytelenek. A korábbi beállítások nem változtak.",
+      "kaon_pg2380g__reconnect_duplicate": "Másik modem integráció már használja ezt a címet.",
+      "kaon_pg2380g__nat_unavailable": "Nem elérhető, nem igazolt, ütköző vagy megváltozott szabály; nem ismétlünk parancsot.",
+      "kaon_pg2380g__nat_uncertain": "A mentés eredménye bizonytalan. Ellenőrizd a modem szabálylistáját; ne ismételd automatikusan.",
+      "kaon_pg2380g__nat_none": "Nincs törölhető statikus szabály.",
+      "kaon_pg2380g__nat_success": "A modem konfigurációjában visszaellenőrizve. A külső elérhetőséget nem vizsgáltuk.",
+      "kaon_pg2380g__dmz_unavailable": "DMZ nem elérhető, vagy a cél/üzemmód nem igazolt.",
+      "kaon_pg2380g__dmz_uncertain": "A DMZ mentése bizonytalan. Ellenőrizd a modem állapotát; ne ismételd automatikusan.",
+      "kaon_pg2380g__dmz_success": "A DMZ állapotát visszaellenőriztük a modem konfigurációjában. A külső elérhetőséget nem vizsgáltuk.",
+      "kaon_pg2380g__guest_unavailable": "A vendégprofil nem érhető el vagy az elkülönítése nem igazolt. Változtatás nem történt.",
+      "kaon_pg2390g__wifi_unavailable": "A módosítás nem érhető el vagy nem igazolt. Kapcsold ki a Band Steeringet az önálló profilokhoz; engedélyezés előtt a 2,4/5 GHz profil titkosításának és jelszavának egyeznie kell.",
+      "kaon_pg2390g__wifi_uncertain": "A mentés eredménye bizonytalan. Ellenőrizd a modem állapotát és frissítsd az adatokat; ne ismételd automatikusan a mentést.",
+      "kaon_pg2390g__maintenance_unavailable": "A modem nem biztosít ellenőrzött karbantartási műveletet, vagy nem érhető el. Nem küldtünk új parancsot.",
+      "kaon_pg2390g__factory_reset_accepted": "A modem elfogadta a kísérleti gyári reset parancsot, de a tényleges visszaállítást nem igazoltuk. A HA lekérdezései szünetelnek; csak ellenőrzés után használd az Újracsatlakozást.",
+      "kaon_pg2390g__factory_reset_uncertain": "A gyári visszaállítási parancs eredménye bizonytalan. Lehet, hogy az modem újraindul. Ne ismételd automatikusan! A HA leállította a régi adatokkal történő lekérdezést.",
+      "kaon_pg2390g__reboot_accepted": "A modem elfogadta a kísérleti újraindítási parancsot. A tényleges újraindulást nem igazoltuk; ellenőrizd a modem állapotát.",
+      "kaon_pg2390g__reboot_uncertain": "A parancs elküldése után a modem válasza megszakadt. Ellenőrizd az újraindulás után; ne ismételd automatikusan.",
+      "kaon_pg2390g__reset_pending": "A gyári visszaállítás miatt az integráció lekérdezései szünetelnek. Ellenőrizd a modemet és válaszd az Újracsatlakozás menüpontot.",
+      "kaon_pg2390g__reconnect_success": "A modem új adatokkal elérhető. A lekérdezés újraindul.",
+      "kaon_pg2390g__reconnect_failed": "Az modem elérése vagy az ellenőrzött belépés sikertelen. A régi adatok és a szüneteltetés nem változtak.",
+      "kaon_pg2390g__reconnect_invalid_auth": "A megadott új admin adatok érvénytelenek. A korábbi beállítások nem változtak.",
+      "kaon_pg2390g__reconnect_duplicate": "Másik modem integráció már használja ezt a címet.",
+      "kaon_pg2390g__nat_unavailable": "Nem elérhető, nem igazolt, ütköző vagy megváltozott szabály; nem ismétlünk parancsot.",
+      "kaon_pg2390g__nat_uncertain": "A mentés eredménye bizonytalan. Ellenőrizd a modem szabálylistáját; ne ismételd automatikusan.",
+      "kaon_pg2390g__nat_none": "Nincs törölhető statikus szabály.",
+      "kaon_pg2390g__nat_success": "A modem konfigurációjában visszaellenőrizve. A külső elérhetőséget nem vizsgáltuk.",
+      "kaon_pg2390g__dmz_unavailable": "DMZ nem elérhető, vagy a cél/üzemmód nem igazolt.",
+      "kaon_pg2390g__dmz_uncertain": "A DMZ mentése bizonytalan. Ellenőrizd a modem állapotát; ne ismételd automatikusan.",
+      "kaon_pg2390g__dmz_success": "A DMZ állapotát visszaellenőriztük a modem konfigurációjában. A külső elérhetőséget nem vizsgáltuk.",
+      "kaon_pg2390g__guest_unavailable": "A vendégprofil nem érhető el vagy az elkülönítése nem igazolt. Bekapcsoláshoz a megfelelő főhálózat legyen aktív.",
+      "sagemcom_fast5670__wifi_unavailable": "A beállítás nem módosítható az aktuális firmware-hez, vagy a modem nem elérhető. Aktív Band Steering mellett a profil külön nem állítható.",
+      "sagemcom_fast5670__wifi_uncertain": "A mentés eredménye bizonytalan, vagy a modem nem igazolta a beállítást. Ellenőrizd a modem állapotát és frissítsd az adatokat; ne ismételd automatikusan a mentést.",
+      "sagemcom_fast5670__maintenance_unavailable": "A modem nem biztosít ellenőrzött karbantartási műveletet, vagy nem érhető el. Nem küldtünk új parancsot.",
+      "sagemcom_fast5670__factory_reset_accepted": "A modem elfogadta a gyári visszaállítási parancsot. Várj az újraindulására. A HA nem próbálkozik a régi belépési adatokkal; a modem ellenőrzése után válaszd az Újracsatlakozás menüpontot.",
+      "sagemcom_fast5670__factory_reset_uncertain": "A gyári visszaállítási parancs eredménye bizonytalan. Lehet, hogy a modem újraindul. Ne ismételd automatikusan! A HA leállította a régi adatokkal történő lekérdezést.",
+      "sagemcom_fast5670__reboot_accepted": "Az újraindítási parancsot a modem elfogadta. Várj az újraindulásra.",
+      "sagemcom_fast5670__reboot_uncertain": "Az újraindítás eredménye bizonytalan. Várj, és ellenőrizd a kapcsolatot; ne ismételd automatikusan.",
+      "sagemcom_fast5670__reset_pending": "A gyári visszaállítás miatt az integráció lekérdezései szünetelnek. Ellenőrizd a modemet és válaszd az Újracsatlakozás menüpontot.",
+      "sagemcom_fast5670__reconnect_success": "A modem új adatokkal elérhető. A lekérdezés újraindul.",
+      "sagemcom_fast5670__reconnect_failed": "A modem elérése vagy az ellenőrzött belépés sikertelen. A régi adatok és a szüneteltetés nem változtak.",
+      "sagemcom_fast5670__reconnect_invalid_auth": "A megadott új admin adatok érvénytelenek. A korábbi beállítások nem változtak.",
+      "sagemcom_fast5670__reconnect_duplicate": "Másik modem integráció már használja ezt a címet.",
+      "sagemcom_fast5670__nat_unavailable": "Nem elérhető, nem igazolt, ütköző vagy megváltozott szabály; nem ismétlünk parancsot.",
+      "sagemcom_fast5670__nat_uncertain": "A mentés eredménye bizonytalan. Ellenőrizd a modem szabálylistáját; ne ismételd automatikusan.",
+      "sagemcom_fast5670__nat_none": "Nincs törölhető statikus szabály.",
+      "sagemcom_fast5670__nat_success": "A modem konfigurációjában visszaellenőrizve. A külső elérhetőséget nem vizsgáltuk.",
+      "sagemcom_fast5670__dmz_unavailable": "DMZ nem elérhető, vagy a cél/üzemmód nem igazolt.",
+      "sagemcom_fast5670__dmz_uncertain": "A DMZ mentése bizonytalan. Ellenőrizd a modem állapotát; ne ismételd automatikusan.",
+      "sagemcom_fast5670__dmz_success": "A DMZ állapotát visszaellenőriztük a modem konfigurációjában. A külső elérhetőséget nem vizsgáltuk.",
+      "sagemcom_fast5670__guest_unavailable": "A vendégprofil nem érhető el vagy az elkülönítése nem igazolt. Változtatás nem történt.",
+      "sagemcom_fast5655v2__wifi_unavailable": "A beállítás nem módosítható az aktuális firmware-hez, vagy a modem nem elérhető. Aktív Band Steering mellett a profil külön nem állítható.",
+      "sagemcom_fast5655v2__wifi_uncertain": "A mentés eredménye bizonytalan, vagy a modem nem igazolta a beállítást. Ellenőrizd a modem állapotát és frissítsd az adatokat; ne ismételd automatikusan a mentést.",
+      "sagemcom_fast5655v2__maintenance_unavailable": "A modem nem biztosít ellenőrzött karbantartási műveletet, vagy nem érhető el. Nem küldtünk új parancsot.",
+      "sagemcom_fast5655v2__factory_reset_accepted": "A modem elfogadta a gyári visszaállítási parancsot. Várj az újraindulására. A HA nem próbálkozik a régi belépési adatokkal; a modem ellenőrzése után válaszd az Újracsatlakozás menüpontot.",
+      "sagemcom_fast5655v2__factory_reset_uncertain": "A gyári visszaállítási parancs eredménye bizonytalan. Lehet, hogy a modem újraindul. Ne ismételd automatikusan! A HA leállította a régi adatokkal történő lekérdezést.",
+      "sagemcom_fast5655v2__reboot_accepted": "Az újraindítási parancsot a modem elfogadta. Várj az újraindulásra.",
+      "sagemcom_fast5655v2__reboot_uncertain": "Az újraindítás eredménye bizonytalan. Várj, és ellenőrizd a kapcsolatot; ne ismételd automatikusan.",
+      "sagemcom_fast5655v2__reset_pending": "A gyári visszaállítás miatt az integráció lekérdezései szünetelnek. Ellenőrizd a modemet és válaszd az Újracsatlakozás menüpontot.",
+      "sagemcom_fast5655v2__reconnect_success": "A modem új adatokkal elérhető. A lekérdezés újraindul.",
+      "sagemcom_fast5655v2__reconnect_failed": "A modem elérése vagy az ellenőrzött belépés sikertelen. A régi adatok és a szüneteltetés nem változtak.",
+      "sagemcom_fast5655v2__reconnect_invalid_auth": "A megadott új admin adatok érvénytelenek. A korábbi beállítások nem változtak.",
+      "sagemcom_fast5655v2__reconnect_duplicate": "Másik modem integráció már használja ezt a címet.",
+      "sagemcom_fast5655v2__nat_unavailable": "Nem elérhető, nem igazolt, ütköző vagy megváltozott szabály; nem ismétlünk parancsot.",
+      "sagemcom_fast5655v2__nat_uncertain": "A mentés eredménye bizonytalan. Ellenőrizd a modem szabálylistáját; ne ismételd automatikusan.",
+      "sagemcom_fast5655v2__nat_none": "Nincs törölhető statikus szabály.",
+      "sagemcom_fast5655v2__nat_success": "A modem konfigurációjában visszaellenőrizve. A külső elérhetőséget nem vizsgáltuk.",
+      "sagemcom_fast5655v2__dmz_unavailable": "DMZ nem elérhető, vagy a cél/üzemmód nem igazolt.",
+      "sagemcom_fast5655v2__dmz_uncertain": "A DMZ mentése bizonytalan. Ellenőrizd a modem állapotát; ne ismételd automatikusan.",
+      "sagemcom_fast5655v2__dmz_success": "A DMZ állapotát visszaellenőriztük a modem konfigurációjában. A külső elérhetőséget nem vizsgáltuk.",
+      "sagemcom_fast5655v2__guest_unavailable": "A vendégprofil nem érhető el vagy az elkülönítése nem igazolt. Változtatás nem történt.",
+      "sagemcom_fast3896__reconnect_duplicate": "Ezen a címen már van modem.",
+      "sagemcom_fast3896__reconnect_failed": "Az eredeti modem nem ellenőrizhető.",
+      "sagemcom_fast3896__reconnect_success": "Újracsatlakozás sikerült.",
+      "sagemcom_fast3896__reconnect_invalid_auth": "Érvénytelen admin hozzáférés."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "cable_link": {
+        "name": "Kábelkapcsolat"
+      }
+    },
+    "sensor": {
+      "docsis_status": {
+        "name": "DOCSIS állapot",
+        "state_attributes": {
+          "boot_state": {
+            "name": "Indítási állapot"
+          }
+        }
+      },
+      "snr_min": {
+        "name": "Legalacsonyabb letöltési jel-zaj viszony (SNR)",
+        "state_attributes": {
+          "downstream": {
+            "name": "Letöltési csatornák"
+          },
+          "upstream": {
+            "name": "Feltöltési csatornák"
+          }
+        }
+      },
+      "ds_power_min": {
+        "name": "Legalacsonyabb letöltési jelszint"
+      },
+      "ds_power_max": {
+        "name": "Legmagasabb letöltési jelszint"
+      },
+      "us_power_min": {
+        "name": "Legalacsonyabb feltöltési jelszint"
+      },
+      "us_power_max": {
+        "name": "Legmagasabb feltöltési jelszint"
+      },
+      "ds_locked": {
+        "name": "Kapcsolódott letöltési csatornák",
+        "state_attributes": {
+          "total": {
+            "name": "Összes csatorna"
+          }
+        }
+      },
+      "us_locked": {
+        "name": "Kapcsolódott feltöltési csatornák",
+        "state_attributes": {
+          "total": {
+            "name": "Összes csatorna"
+          }
+        }
+      },
+      "uncorrectable_total": {
+        "name": "Javíthatatlan kódszavak",
+        "state_attributes": {
+          "since_last_reboot": {
+            "name": "Az utolsó újraindítás óta"
+          }
+        }
+      },
+      "corrected": {
+        "name": "Javított kódszavak"
+      },
+      "download_total": {
+        "name": "Összes letöltés"
+      },
+      "upload_total": {
+        "name": "Összes feltöltés"
+      },
+      "online_since": {
+        "name": "Kapcsolat kezdete"
+      },
+      "last_reboot_cause": {
+        "name": "Utolsó újraindítás oka",
+        "state_attributes": {
+          "source": {
+            "name": "Forrás"
+          }
+        }
+      },
+      "reboot_count": {
+        "name": "Újraindítások száma"
+      },
+      "software_version": {
+        "name": "Firmware-verzió"
+      },
+      "memory_used": {
+        "name": "Memóriahasználat"
+      },
+      "failures_24h": {
+        "name": "Kábelkapcsolati hibák (24 óra)"
+      },
+      "last_failure": {
+        "name": "Utolsó kábelkapcsolati hiba",
+        "state_attributes": {
+          "event": {
+            "name": "Esemény"
+          },
+          "log": {
+            "name": "Legutóbbi naplóbejegyzések"
+          }
+        }
+      },
+      "last_successful_poll": {
+        "name": "Utolsó sikeres lekérdezés",
+        "state_attributes": {
+          "latest_attempt_ok": {
+            "name": "Legutóbbi lekérdezés sikeres"
+          },
+          "poll_interval_seconds": {
+            "name": "Lekérdezési időköz (másodperc)"
+          },
+          "modem_poll_time": {
+            "name": "Modemlekérdezés időbélyege"
+          }
+        }
+      }
+    },
+    "button": {
+      "restart": {
+        "name": "Modem újraindítása"
+      }
+    }
+  }
+}

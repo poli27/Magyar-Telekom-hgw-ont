@@ -1,0 +1,32 @@
+# Replace these entity IDs with your own. Add as individual cards.
+- type: markdown
+  title: Ethernet-portok
+  content: |
+    {% set ports = state_attr('sensor.your_modem_download_total', 'ethernet_ports') or [] %}
+    {% for p in ports %}
+    - {{ p.port }}: {{ p.status }} · {{ p.speed if p.speed is not none else '–' }} Mbit/s
+    {% else %}
+    Nincs portadat.
+    {% endfor %}
+- type: markdown
+  title: Modem eseménynapló
+  content: |
+    Hibák az elmúlt 24 órában: {{ states('sensor.your_modem_failures_24h') }}
+    {% for line in state_attr('sensor.your_modem_last_failure', 'log') or [] %}
+    - {{ line | e }}
+    {% else %}
+    Nincs naplóadat.
+    {% endfor %}
+- type: markdown
+  title: Tápfeszültség és hőmérséklet
+  content: |
+    {% for p in state_attr('sensor.your_modem_download_total', 'power_sensors') or [] %}
+    - {{ p.name | e }}: {{ p.voltage_v }} V
+    {% else %}
+    Nincs mért tápfeszültség.
+    {% endfor %}
+    {% for t in state_attr('sensor.your_modem_download_total', 'temperature_sensors') or [] %}
+    - {{ t.name | e }}: {{ t.temperature_c }} °C
+    {% else %}
+    Nincs mért hőmérséklet.
+    {% endfor %}
