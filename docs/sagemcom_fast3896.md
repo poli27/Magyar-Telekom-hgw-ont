@@ -91,7 +91,7 @@ Routed FAST3896_MAGYAR: verified model, serial and CM MAC guard. TCP/UDP single-
 
 ## Fejlesztés és ellenőrzés
 
-Az offline testszkriptek szintetikus mintaadatokkal futnak: `python -m unittest discover -s tests -q`. A HACS/Hassfest GitHub Actions ellenőrzi a csomag szerkezetét. Az alapértelmezett HACS katalógusba kerülés külön felülvizsgálatot igényel; addig az Egyéni tárolók menü használható.
+Az offline testszkriptek szintetikus mintaadatokkal futnak: `python -m unittest discover -s tests -q`. A HACS/Hassfest GitHub Actions ellenőrzi a csomag szerkezetét. A Marketplace (HACS) alapértelmezett katalógusába kerülés külön felülvizsgálatot igényel; addig a Hozzáadás linkből (Add from link) menüpont használható.
 
 ## Szerzői jog és licenc
 

@@ -2,7 +2,7 @@
 
 # Magyar Telekom HGW és ONT – Home Assistant
 
-[![HACS – hozzáadás](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=poli27&repository=Magyar-Telekom-hgw-ont&category=integration)
+[![Marketplace (HACS) – hozzáadás](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=poli27&repository=Magyar-Telekom-hgw-ont&category=integration)
 
 **Egy integráció, kilenc HGW- és ONT-típus.** Egyetlen telepítésből több külön modem is felvehető. A Home Assistant helyi hálózatán lekérdezi az adott eszköz saját natív kezelőfelületét; ahol igazolt, beállításokat is módosíthat. Független, magyar nyelvű közösségi projekt, nem hivatalos Telekom termék.
 
@@ -22,11 +22,11 @@
 
 A modellspecifikus dokumentáció részletezi a tesztelt firmware-eket és az eltérő képességeket. Olyan mezőt, amely nincs a modem válaszában, az integráció nem talál ki.
 
-## Telepítés HACS-szal
+## Telepítés a Marketplace (HACS) segítségével
 
-1. A Home Assistantban legyen telepítve a [HACS](https://www.hacs.xyz/).
-2. HACS → menü (⋮) → Egyéni tárolók. Add hozzá a `https://github.com/poli27/Magyar-Telekom-hgw-ont` címet, kategória: **Integráció**.
-3. Töltsd le a **Magyar Telekom HGW és ONT** integrációt. Készíts Home Assistant mentést, majd indítsd újra a HA-t.
+1. Nyisd meg a **Beállítások → Marketplace (korábban HACS)** menüt. A Marketplace a Home Assistant 2026.11 óta beépített funkció, külön HACS telepítése nem szükséges. Ehhez az integrációhoz legalább HA 2026.12.0 szükséges. [Hivatalos Marketplace útmutató](https://www.home-assistant.io/integrations/marketplace/).
+2. A Marketplace jobb felső sarkában válaszd a **Hozzáadás linkből (Add from link)** lehetőséget. Add meg a `https://github.com/poli27/Magyar-Telekom-hgw-ont` címet; ha kéri, válaszd az **Integráció** típust, és csatlakoztasd a GitHub-fiókodat. A katalógusfelvétel még folyamatban van.
+3. Készíts Home Assistant mentést. Nyisd meg a **Magyar Telekom HGW és ONT** tárolót, válaszd a **Telepítés (Install)** lehetőséget, majd szükség esetén indítsd újra a HA-t.
 4. Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása → **Magyar Telekom HGW és ONT**.
 5. Add meg a modem helyi IPv4-címét (bridge módban gyakori a `192.168.100.1`, routeres modemeknél gyakori a `192.168.0.1` vagy `192.168.1.1`), admin felhasználónevét és jelszavát.
 6. Az integráció megpróbálja felismerni a modellt a nyilvános helyi kezelőfelület alapján; a két Technicolor/Vantiva SRP-modell esetén azonos hitelesítési protokollból, egy belépés után ellenőrzi a pontos típust. Ha nincs elég azonosító információ, válaszd ki a matricán szereplő modellt. Nem próbálkozik több külön protokollal ugyanazzal a jelszóval.
@@ -44,7 +44,7 @@ A régi, modellspecifikus domainek és az új `telekom_hgw_ont` külön HA-bejeg
 
 ## 0.1.1 – automatikus modem áttekintő az oldalsávon
 
-HACS → frissíts a **0.1.1** verzióra, majd indítsd újra a Home Assistantot. A korábbi 0.1.0 integrációbejegyzések és entitások változatlanul megmaradnak; nem kell újra megadni a modem jelszavát, illetve eltávolítani és újra felvenni az integrációt.
+A Beállítások → Frissítések menüben vagy a Marketplace (HACS) tárolóoldalán frissíts a **0.1.1** verzióra, majd indítsd újra a Home Assistantot. A korábbi 0.1.0 integrációbejegyzések és entitások változatlanul megmaradnak; nem kell újra megadni a modem jelszavát, illetve eltávolítani és újra felvenni az integrációt.
 
 Az oldalsávban automatikusan megjelenik a **Telekom HGW és ONT** panel a HA adminisztrátoroknak. Nincs szükség YAML módosításra. Több modem esetén egyetlen panelen válthatsz az eszközök között. Külön áttekintés, frissességjelző, Wi-Fi-vezérlők, optikai és DOCSIS adatok, DS 3.0/3.1 és US 3.0/3.1 csatornatáblák (külön színezett jelszint és SNR), Ethernet-portok, modem eseménynapló és a meglévő porttovábbítások láthatók, ha az adott modell ezeket jelenti. A mobilbarát táblázatok vízszintesen görgethetők.
 
@@ -72,7 +72,7 @@ python run_tests.py
 node tests/test_panel.mjs
 ```
 
-A 0.1.1 oldalsáv-modulhoz külön offline életciklus-, adatvédelmi és DOM-szintű JavaScript-tesztek is tartoznak. A valódi HA frontend és HACS frissítési útvonal külön ellenőrzendő. A GitHub Actions HACS/hassfest ellenőrzések közzététel után futnak. A repository egyéni HACS tárolóként készül; alapértelmezett HACS katalógusba kerülés csak külön jóváhagyás után történhet.
+A 0.1.1 oldalsáv-modulhoz külön offline életciklus-, adatvédelmi és DOM-szintű JavaScript-tesztek is tartoznak. A 0.1.1 panel a Sagemcom F@st 3896 eszközzel élő Home Assistant-rendszeren is megjelent; a többi eszköz és firmware együttes tesztelése folyamatban van. A GitHub Actions HACS/hassfest ellenőrzések közzététel után futnak. A tároló linkből hozzáadható a Marketplace-hez (HACS). A [katalógusfelvételi kérelem](https://github.com/hacs/default/pull/17477) elbírálás alatt áll.
 
 ## Hibajelentés és licenc
 

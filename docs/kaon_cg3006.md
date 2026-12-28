@@ -68,4 +68,4 @@ MIT licenc. Copyright (c) 2026 Bálint Pál / poli27. Részletek: [LICENSE](LICE
 
 ## Fejlesztés és ellenőrzés
 
-Az offline testszkriptek szintetikus mintaadatokkal futnak: `python -m unittest discover -s tests -q`. A HACS/Hassfest GitHub Actions ellenőrzi a csomag szerkezetét. Az alapértelmezett HACS katalógusba kerülés külön felülvizsgálatot igényel; addig az Egyéni tárolók menü használható.
+Az offline testszkriptek szintetikus mintaadatokkal futnak: `python -m unittest discover -s tests -q`. A HACS/Hassfest GitHub Actions ellenőrzi a csomag szerkezetét. A Marketplace (HACS) alapértelmezett katalógusába kerülés külön felülvizsgálatot igényel; addig a Hozzáadás linkből (Add from link) menüpont használható.
