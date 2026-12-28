@@ -1,10 +1,14 @@
 """Magyar Telekom gateway integration: one config entry per physical modem."""
 from __future__ import annotations
 
+import logging
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
 from .registry import adapter, entry_model, load_runtime
+
+_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -15,8 +19,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not entry.unique_id:
         raise ConfigEntryError("Modem identity missing; please reconfigure the integration")
     selected=await hass.async_add_executor_job(load_runtime,model)
-    return await selected.async_setup_entry(hass,entry)
+    result=await selected.async_setup_entry(hass,entry)
+    if result:
+        try:
+            from .dashboard import async_add_entry
+            await async_add_entry(hass,entry)
+        except Exception:
+            _LOGGER.warning("Telekom sidebar setup failed; modem monitoring remains available")
+    return result
 
 
 async def async_unload_entry(hass: HomeAssistant,entry: ConfigEntry) -> bool:
-    return await adapter(entry_model(entry)).async_unload_entry(hass,entry)
+    result=await adapter(entry_model(entry)).async_unload_entry(hass,entry)
+    if result:
+        try:
+            from .dashboard import async_remove_entry
+            async_remove_entry(hass,entry)
+        except Exception:
+            _LOGGER.warning("Telekom sidebar cleanup failed")
+    return result

@@ -40,6 +40,16 @@ A repository `custom_components/telekom_hgw_ont` mappáját másold a HA `/confi
 
 A régi, modellspecifikus domainek és az új `telekom_hgw_ont` külön HA-bejegyzések. **Ne futtasd egyszerre két integrációban ugyanazt a modemet**, mert egyes készülékek csak egy aktív belépést engednek. Mentsd a meglévő HA-konfigurációt és jegyezd fel az automatizálásokban használt entitásokat. Távolítsd el az adott modem korábbi HA-bejegyzését, majd vedd fel az új egységes integrációban. Az entitásazonosítók eltérhetnek; az automatizálások és a kártyák hivatkozásait szükség esetén igazítsd. Nincs automatikus, háttérben végzett adat- vagy entitásmigráció. A régi komponens kódját más modemek esetén nem kell automatikusan törölni.
 
+## 0.1.1 – automatikus modem áttekintő az oldalsávon
+
+HACS → frissíts a **0.1.1** verzióra, majd indítsd újra a Home Assistantot. A korábbi 0.1.0 integrációbejegyzések és entitások változatlanul megmaradnak; nem kell újra megadni a modem jelszavát, illetve eltávolítani és újra felvenni az integrációt.
+
+Az oldalsávban automatikusan megjelenik a **Telekom HGW és ONT** panel a HA adminisztrátoroknak. Nincs szükség YAML módosításra. Több modem esetén egyetlen panelen válthatsz az eszközök között. Külön áttekintés, frissességjelző, Wi-Fi-vezérlők, optikai és DOCSIS adatok, DS 3.0/3.1 és US 3.0/3.1 csatornatáblák (külön színezett jelszint és SNR), Ethernet-portok, modem eseménynapló és a meglévő porttovábbítások láthatók, ha az adott modell ezeket jelenti. A mobilbarát táblázatok vízszintesen görgethetők.
+
+A panel a már meglévő HA-entitásokat és az utolsó sikeres lekérdezés adatait olvassa; nem indít extra modem-bejelentkezést. A Wi-Fi kapcsolók az integráció meglévő, firmware-ellenőrzött vezérlőit használják. A modem újraindítása és a Wi-Fi kikapcsolása külön megerősítést kér. A név, jelszó, titkosítás, porttovábbítás, DMZ és gyári reset továbbra is az integráció fogaskerék / Konfigurálás menüjében érhető el. A panel nem jelenít meg admin jelszót vagy Wi-Fi kulcsot.
+
+A panel nem módosít és nem töröl saját Lovelace irányítópultot; azok változatlanul megmaradnak. Ha a panel alapértelmezett URL-címe foglalt, másik szabad útvonalat használ. Az utolsó modem eltávolítása után a saját oldalsáv-bejegyzést eltávolítja (rövid késleltetéssel, hogy egy integráció-újratöltés ne hozza létre többször).
+
 ## Biztonság és korlátok
 
 - Kizárólag saját vagy engedéllyel kezelhető modemet adj hozzá, saját megbízható helyi hálózaton.
@@ -57,9 +67,10 @@ Az egyes modemadaptereket valós, engedéllyel használt labor modemen vizsgált
 ```bash
 python -m pip install aiohttp cryptography
 python run_tests.py
+node tests/test_panel.mjs
 ```
 
-A GitHub Actions HACS/hassfest ellenőrzések közzététel után futnak. A repository egyéni HACS tárolóként készül; alapértelmezett HACS katalógusba kerülés csak külön jóváhagyás után történhet.
+A 0.1.1 oldalsáv-modulhoz külön offline életciklus-, adatvédelmi és DOM-szintű JavaScript-tesztek is tartoznak. A valódi HA frontend és HACS frissítési útvonal külön ellenőrzendő. A GitHub Actions HACS/hassfest ellenőrzések közzététel után futnak. A repository egyéni HACS tárolóként készül; alapértelmezett HACS katalógusba kerülés csak külön jóváhagyás után történhet.
 
 ## Hibajelentés és licenc
 

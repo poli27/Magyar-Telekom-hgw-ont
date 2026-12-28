@@ -193,11 +193,16 @@ class DispatchTests(unittest.IsolatedAsyncioTestCase):
     async def test_setup_unload_per_entry(self):
         a,b=entry("kaon_pg2380g"),entry("technicolor_fga2233",identifier="another001",host="192.168.10.2")
         handlers={e.data["modem_model"]:types.SimpleNamespace(async_setup_entry=AsyncMock(return_value=True),async_unload_entry=AsyncMock(return_value=True)) for e in (a,b)}
-        with patch.object(core,"load_runtime",side_effect=lambda m:handlers[m]),patch.object(core,"adapter",side_effect=lambda m:handlers[m]):
+        sidebar=types.SimpleNamespace(async_add_entry=AsyncMock(),async_remove_entry=MagicMock())
+        original=[dict(e.data) for e in (a,b)]
+        with patch.dict(sys.modules,{pkg+".dashboard":sidebar}),patch.object(core,"load_runtime",side_effect=lambda m:handlers[m]),patch.object(core,"adapter",side_effect=lambda m:handlers[m]):
             hass=new_flow().hass
             for e in (a,b):
                 self.assertTrue(await core.async_setup_entry(hass,e))
                 self.assertTrue(await core.async_unload_entry(hass,e))
+        self.assertEqual(sidebar.async_add_entry.await_count,2)
+        self.assertEqual(sidebar.async_remove_entry.call_count,2)
+        self.assertEqual([dict(e.data) for e in (a,b)],original)
         for e in (a,b):
             handlers[e.data["modem_model"]].async_setup_entry.assert_awaited_once()
             self.assertIs(handlers[e.data["modem_model"]].async_setup_entry.call_args.args[1],e)
