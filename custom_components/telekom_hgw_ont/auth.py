@@ -7,6 +7,7 @@ import re
 
 from .registry import adapter, MODELS, SRP, HTTP
 from .probe import private_ipv4, first_use_pin, ProbeError
+from .support_log import classify
 
 
 class BindingError(Exception):
@@ -79,8 +80,9 @@ def _srp(host,user,password,pin,selected):
         return _binding(model,serial,serial=serial,mac=mac.upper(),fingerprint=pin)
     except api.AuthenticationError:
         raise InvalidAuth("ONT rejected login") from None
-    except (api.OntError,ValueError):
-        raise BindingError("Native SRP interface unavailable") from None
+    except (api.OntError,ValueError) as err:
+        safe=BindingError("Native SRP interface unavailable");safe.support_reason=classify(err)
+        raise safe from None
     finally:
         client.logout()
 
@@ -126,9 +128,10 @@ def _sync_bind(model, host, user, password, trust):
         raise InvalidAuth("Modem rejected login") from None
     except BindingError:
         raise
-    except Exception:
-        # Never publish password, token, raw payload or backend exception.
-        raise BindingError("Native modem interface unavailable or identity mismatch") from None
+    except Exception as err:
+        # Preserve only a controlled reason; no native message or response.
+        safe=BindingError("Native modem interface unavailable or identity mismatch");safe.support_reason=classify(err)
+        raise safe from None
     finally:
         if client is not None:
             try:
@@ -148,8 +151,9 @@ async def authenticate(hass, model, host, username, password, trust):
             info=await client.async_get_device_info()
         except api.SagemcomAuthError:
             raise InvalidAuth("Modem rejected login") from None
-        except api.SagemcomError:
-            raise BindingError("Sagemcom native interface unavailable") from None
+        except api.SagemcomError as err:
+            safe=BindingError("Sagemcom native interface unavailable");safe.support_reason=classify(err)
+            raise safe from None
         if str(info.get("ModelName","")).upper()!="FAST3896_MAGYAR" or str(info.get("ModelNumber") or "").upper() not in ("","FAST3896"):
             raise WrongModel("Unexpected authenticated Sagemcom model")
         # Prefer serial; not using an IP address as identity. MAC if native firmware omits serial.

@@ -39,6 +39,7 @@ def _channels(d: dict[str, Any]) -> dict[str, Any]:
 
 
 SENSORS: tuple[Fast3896SensorDescription, ...] = (
+    Fast3896SensorDescription(key="connected_clients_count",name="Igazoltan csatlakozott kliensek",icon="mdi:devices",entity_category=EntityCategory.DIAGNOSTIC,value_fn=lambda d:d.get("connected_clients_count")),
     Fast3896SensorDescription(
         key="docsis_status",
         translation_key="docsis_status",

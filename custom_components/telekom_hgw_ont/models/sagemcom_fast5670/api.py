@@ -15,6 +15,7 @@ import re
 import secrets
 import threading
 import time
+from .clients import parse_clients
 from .nat import NatError,parse_xmo,valid_rule,valid_dmz,overlap
 
 PATH="/cgi/json-req"
@@ -28,6 +29,7 @@ GUEST_APS=('Device/WiFi/AccessPoints/AccessPoint[Alias="GUEST1"]/','Device/WiFi/
 IP_GUEST='Device/IP/Interfaces/Interface[Alias="IP_BR_GUEST"]/'
 STEERING="Device/WiFi/BandSteering/Enable"
 MODE=INFO+"Mode"
+CLIENTS="Device/Hosts/Hosts"
 NAT="Device/NAT/PortMappings"
 DMZ=NAT+'/PortMapping[Service="DMZ"]/'
 OPTICAL="Device/Optical/Interfaces"
@@ -259,6 +261,15 @@ class Sagem5670Client:
                         out["dmz_status"]="Bekapcsolva" if dmz["enabled"] else "Kikapcsolva"
                         out["dmz_destination"]=dmz["destination"] or "—"
                         out["dmz_writable"]=router
+                try:
+                    clients=parse_clients(self._get([CLIENTS]).get(CLIENTS))
+                except AuthenticationError:raise
+                except (Sagem5670Error,ValueError):
+                    out["client_list_status"]="unavailable"
+                else:
+                    out["client_list_status"]="available"
+                    out["connected_clients"]=clients
+                    out["connected_clients_count"]=sum(row["online"] is True for row in clients)
                 out["last_success"]=datetime.now(timezone.utc)
                 return out
             finally:self._logout()

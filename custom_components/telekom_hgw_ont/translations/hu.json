@@ -3,11 +3,10 @@
     "step": {
       "user": {
         "title": "Magyar Telekom HGW és ONT",
-        "description": "Add meg a modem helyi IP-címét és admin jelszavát. A pontos típust automatikusan felismerjük, ha a helyi kezelőfelület azonosítja. Ha nem, válaszd ki a matricáról.",
-        "data": {
-          "host": "Modem helyi IPv4-címe",
-          "username": "Admin felhasználónév",
-          "password": "Admin jelszó"
+        "description": "Keresd meg a modem helyi kezelőfelületét, vagy add meg az IP-címét kézzel.",
+        "menu_options": {
+          "search": "HGW/ONT keresése",
+          "manual": "IP-cím kézi megadása"
         }
       },
       "reauth_confirm": {
@@ -37,7 +36,7 @@
       },
       "choose_model": {
         "title": "Modem típusának kiválasztása",
-        "description": "A nyilvános helyi kezelőfelület nem azonosította megbízhatóan a pontos típust. A modem matricáján szereplő modellt válaszd ki; még nem történt bejelentkezési kísérlet.",
+        "description": "A nyilvános helyi kezelőfelület nem azonosította megbízhatóan a pontos típust. A modem matricáján szereplő modellt válaszd ki; még nem történt bejelentkezési kísérlet. Hiba esetén a HA Rendszer → Naplók alatt keresd a „HGW support code=” sort; ezt másolhatod a fejlesztőnek.",
         "data": {
           "modem_model": "Modem típusa (automatikus)"
         }
@@ -48,26 +47,66 @@
         "data": {
           "isolated": "KAON CG3000/3006 esetén igazolom, hogy a megadott helyi IP a modemé, nem más készüléké."
         }
+      },
+      "manual": {
+        "title": "Magyar Telekom HGW és ONT",
+        "description": "Add meg a modem helyi IP-címét és admin jelszavát. A pontos típust automatikusan felismerjük, ha a helyi kezelőfelület azonosítja. Ha nem, válaszd ki a matricáról. Hiba esetén a HA Rendszer → Naplók alatt keresd a „HGW support code=” sort; ezt másolhatod a fejlesztőnek.",
+        "data": {
+          "host": "Modem helyi IPv4-címe",
+          "username": "Admin felhasználónév",
+          "password": "Admin jelszó"
+        }
+      },
+      "discovery_empty": {
+        "title": "Nem találtunk elérhető HGW/ONT-t",
+        "description": "A keresés csak a helyi átjárót és a támogatott modemek ismert kezelőfelületi IP-címeit ellenőrzi. PPPoE/bridge módban a modem külön IP-címe esetleg nem érhető el a HA gépéről. Add meg a modem IP-címét kézzel, vagy próbáld újra.",
+        "menu_options": {
+          "manual": "IP-cím kézi megadása",
+          "search": "Keresés újra"
+        }
+      },
+      "discovery_results": {
+        "title": "Talált HGW/ONT eszközök",
+        "description": "{count} lehetséges modem kezelőfelülete válaszolt. Válaszd ki a saját készülékedet. A pontos típust és az eszközazonosítót bejelentkezés után ellenőrizzük.",
+        "data": {
+          "discovery_host": "Modem kezelőfelülete"
+        }
+      },
+      "discovery_credentials": {
+        "title": "Belépés a megtalált modembe",
+        "description": "{model} · {host}. Add meg a modem saját admin jelszavát. A kiválasztott készüléket bejelentkezés előtt újra ellenőrizzük. Hiba esetén a HA Rendszer → Naplók alatt keresd a „HGW support code=” sort; ezt másolhatod a fejlesztőnek.",
+        "data": {
+          "username": "Admin felhasználónév",
+          "password": "Admin jelszó"
+        }
       }
     },
     "error": {
-      "cannot_connect": "A modem nem érhető el vagy az azonosító nem ellenőrizhető.",
-      "invalid_auth": "Érvénytelen admin hozzáférés.",
-      "wrong_model": "A modem típusa nem egyezik az azonosított vagy kiválasztott típussal.",
-      "wrong_device": "Ez eltér az eredetileg azonosított készüléktől.",
-      "certificate_changed": "Megváltozott a modem tanúsítványa vagy kezelőfelület-azonosítója. Újrakonfigurálás szükséges.",
+      "cannot_connect": "A modem nem érhető el vagy az azonosító nem ellenőrizhető. (HGW-104/111).",
+      "invalid_auth": "Érvénytelen admin hozzáférés. (HGW-107).",
+      "wrong_model": "A modem típusa nem egyezik az azonosított vagy kiválasztott típussal. (HGW-108).",
+      "wrong_device": "Ez eltér az eredetileg azonosított készüléktől. (HGW-109).",
+      "certificate_changed": "Megváltozott a modem tanúsítványa vagy kezelőfelület-azonosítója. Újrakonfigurálás szükséges. (HGW-106).",
       "model_unknown": "A pontos modellt nem sikerült automatikusan felismerni. Válaszd ki a matricán szereplő típust.",
       "isolation_required": "Ellenőrizd a modem címét és az izolált hálózatot.",
-      "confirm_required": "Jóváhagyás szükséges."
+      "confirm_required": "Jóváhagyás szükséges.",
+      "connection_timeout": "A modem nem válaszolt időben (HGW-101).",
+      "connection_refused": "A modem elutasította a kapcsolatot (HGW-102).",
+      "connection_unreachable": "A modem nem érhető el ezen a hálózaton (HGW-103).",
+      "tls_error": "A modem TLS-kapcsolata vagy tanúsítványa nem ellenőrizhető (HGW-105)."
     },
     "abort": {
       "already_configured": "Ez a modem vagy IP-cím már szerepel egy integrációban. Előbb távolítsd el a régi integráció bejegyzését.",
-      "cannot_connect": "Nem sikerült a modem ellenőrzése.",
-      "invalid_auth": "Érvénytelen admin hozzáférés.",
-      "wrong_model": "Eltérő modemmodell.",
-      "wrong_device": "Eltérő eszközazonosító.",
-      "certificate_changed": "Tanúsítvány megváltozott.",
-      "unique_id_mismatch": "Eltérő eszközazonosító."
+      "cannot_connect": "Nem sikerült a modem ellenőrzése. (HGW-104/111).",
+      "invalid_auth": "Érvénytelen admin hozzáférés. (HGW-107).",
+      "wrong_model": "Eltérő modemmodell. (HGW-108).",
+      "wrong_device": "Eltérő eszközazonosító. (HGW-109).",
+      "certificate_changed": "Tanúsítvány megváltozott. (HGW-106).",
+      "unique_id_mismatch": "Eltérő eszközazonosító.",
+      "connection_timeout": "A modem nem válaszolt időben (HGW-101).",
+      "connection_refused": "A modem elutasította a kapcsolatot (HGW-102).",
+      "connection_unreachable": "A modem nem érhető el ezen a hálózaton (HGW-103).",
+      "tls_error": "A modem TLS-kapcsolata vagy tanúsítványa nem ellenőrizhető (HGW-105)."
     }
   },
   "options": {

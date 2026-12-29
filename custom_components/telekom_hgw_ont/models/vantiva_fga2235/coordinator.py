@@ -7,6 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from ...support_log import log_operation, safe_error
 from .api import FGA2235Client, AuthenticationError, OntError
 from .const import DOMAIN, CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, CONF_RESET_PENDING
 
@@ -19,17 +20,19 @@ class OntCoordinator(DataUpdateCoordinator):
         self.client = client
         self.entry = entry
 
+    @log_operation("poll")
     async def _async_update_data(self):
         if self.entry.options.get(CONF_RESET_PENDING):
-            raise UpdateFailed("ONT factory reset pending; use the Reconnect options after reset")
+            raise safe_error(UpdateFailed,"ONT factory reset pending; use the Reconnect options after reset",reason="maintenance_pending")
         try:
             return await self.hass.async_add_executor_job(self.client.poll)
-        except AuthenticationError:
-            raise ConfigEntryAuthFailed("ONT authentication failed") from None
-        except OntError:
-            raise UpdateFailed("ONT could not return a valid response") from None
+        except AuthenticationError as err:
+            raise safe_error(ConfigEntryAuthFailed,"ONT authentication failed",err) from None
+        except OntError as err:
+            raise safe_error(UpdateFailed,"ONT could not return a valid response",err) from None
 
 
+    @log_operation("wifi")
     async def async_change_wifi(self,band,field,wanted):
         if self.entry.options.get(CONF_RESET_PENDING):
             raise OntError("ONT factory reset pending")
@@ -38,6 +41,7 @@ class OntCoordinator(DataUpdateCoordinator):
         await self.async_request_refresh()
         return result
 
+    @log_operation("maintenance")
     async def async_system_action(self,action,confirmed):
         if self.entry.options.get(CONF_RESET_PENDING):
             raise OntError("ONT factory reset pending")

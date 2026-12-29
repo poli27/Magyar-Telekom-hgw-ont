@@ -74,6 +74,20 @@ class TelekomPanel extends HTMLElement{
  button(text,handler,cls=""){const b=el("button",cls,text);b.type="button";b.addEventListener("click",handler);return b}
  link(text,href,primary=false){const a=el("a","button"+(primary?" primary":""),text);a.href=href;return a}
  choose(entry){this.selected=entry.entry_id;this._closed.clear();this._opened.clear();this.render();}
+ async downloadSupport(entry){
+  if(!this.hass||!this.model?.entries?.some(e=>e.entry_id===entry.entry_id))return;
+  try{
+   const report=await this.hass.callWS({type:"telekom_hgw_ont/support_export",entry_id:entry.entry_id});
+   if(!report||report.integration!=="telekom_hgw_ont"||report.export_schema!==1)throw new Error("Invalid report");
+   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
+   try{
+    const a=el("a");a.href=url;a.download="telekom-hgw-diagnosztika.json";a.click();
+   }finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+   this._message="A biztonságos diagnosztikai fájl letöltve. Csak akkor küldd el a fejlesztőnek, ha szeretnéd.";
+  }catch(_err){this._message="A diagnosztikai fájl most nem tölthető le."}
+  this.render();
+ }
+
  async control(entity,service,data={}){
   if(!entity.available||this._active.has(entity.entity_id)||!this.hass)return;
   const live=this.model?.entries?.find(e=>e.entry_id===this.selected)?.entities?.find(e=>e.entity_id===entity.entity_id);
@@ -160,6 +174,7 @@ class TelekomPanel extends HTMLElement{
   const kpis=el("div","kpis");let count=0;
   for(const key of PRIORITY){const item=entry.entities.find(i=>i.key===key&&i.available&&["sensor","binary_sensor"].includes(i.domain));if(!item||count>=6)continue;const box=el("div","kpi");box.append(el("span",null,item.name),el("strong",null,fmt(item.value,item.unit)));kpis.append(box);count++}
   if(count)hero.append(kpis);if(entry.device_id)hero.append(this.link("Eszköz adatlapja →","/config/devices/device/"+encodeURIComponent(entry.device_id)));
+  hero.append(this.button("Diagnosztikai napló letöltése",()=>this.downloadSupport(entry)));
   main.append(hero);
   if(this._message)main.append(el("div","action-message",this._message));
   const sections=el("div","grid");
@@ -177,6 +192,24 @@ class TelekomPanel extends HTMLElement{
    for(const [cls,text] of id.startsWith("ds")?[["good","● Jelszint: −8…+8 dBmV"],["warn","● ±8…±12 dBmV"],["bad","● ±12 fölött"],["good","● SNR ≥36 dB"],["bad","● SNR <36 dB"]]:[["good","● 32…49,9 dBmV"],["warn","● 50…54 dBmV"],["bad","● 32 alatt vagy 54 fölött"]])leg.append(el("span",cls,text));
    body.append(leg);tables.append(this.details(DOCSIS_TITLES[id]+" · "+rows.length+" csatorna",body,id,true));
   }
+  const clients=entry.clients;
+  if(clients){
+   const body=el("div");
+   if(clients.status==="available"||clients.status==="stale"){
+    if(clients.status==="stale")body.append(el("p","notice","A klienslista a legutóbbi sikeres modemlekérdezésből származik, a kapcsolatok állapota azóta változhatott."));
+    const rows=clients.rows||[];
+    body.append(el("p","muted","A modem saját klienslistája · "+rows.length+" bejegyzés · "+(clients.online_count===null?"Aktivitás nem ellenőrizhető":(clients.online_count??0)+" igazoltan aktív")+". Az ismeretlen állapot nem jelent automatikusan lekapcsolt eszközt."));
+    if(rows.length){
+     const headers=[["Állapot","online"],["Eszköz neve","hostname"],["IPv4","ipv4"],["MAC-cím","mac"],["Csatlakozás","interface"],["Kapcsolódás időtartama","connected_seconds"],["Állapotváltozás (modem órája)","activity_changed_at"],["Bérlet lejárata","expires_seconds"],["IPv6","ipv6"],["IPv6 link-local","ipv6_link_local"]];
+     body.append(this.table(headers,rows,(td,row,key)=>{
+      if(key==="online"){const v=row[key];td.append(el("span",v===true?"good":v===false?"bad":"neutral",v===true?"● Aktív":v===false?"● Nem aktív":"– Ismeretlen"));return}
+      td.textContent=key==="activity_changed_at"&&!missing(row[key])?String(row[key]):fmt(row[key],key.endsWith("_seconds")?"s":undefined);
+     }));
+    }else body.append(el("p","muted","A sikeresen beolvasott modemlista üres."));
+   }else if(clients.status==="unsupported")body.append(el("p","muted","Ennél a modemmodellnél a klienslista natív lekérdezése még nincs ellenőrizve. Nem keresünk eszközöket a hálózaton."));
+   else body.append(el("p","muted","A modem klienslistája most nem olvasható vagy nem érhető el. Ez nem jelenti azt, hogy nincs csatlakozott eszköz."));
+   tables.append(this.details("Csatlakozott eszközök"+((clients.status==="available"||clients.status==="stale")?" · "+(clients.rows||[]).length+" bejegyzés":""),body,"clients",true));
+  }
   if(entry.interfaces?.length)tables.append(this.details("Ethernet-portok és interfészek",this.interfaceTable(entry.interfaces),"interfaces",true));
   if(Array.isArray(entry.nat_rules)&&entry.nat_rules.length){
    const headers=[["Szabály","description"],["Protokoll","protocol"],["Külső port","external_port"],["Belső IP","internal_client"],["Belső port","internal_port"],["Engedélyezve","enabled"],["Állapot","status"]];
@@ -191,7 +224,15 @@ class TelekomPanel extends HTMLElement{
   if(entry.events?.length){
    const body=el("div","events");for(const l of [...entry.events].reverse())body.append(el("div","line",l));tables.append(this.details("Modem eseménynapló · "+entry.events.length+" legutóbbi",body,"events",true));
   }
-  const other=entry.entities.filter(i=>i.available&&(i.group==="events"||i.group==="interfaces"||i.group==="details"||i.domain==="select"));
+  // The 3896 legacy channel selectors are local views, not modem controls.
+  // Keep the HA entities untouched and only omit a view from this panel when
+  // its corresponding full table already appears above.
+  const duplicateChannelView=i=>entry.model==="sagemcom_fast3896"&&i.domain==="select"&&(
+   (i.key==="ds30_channels_view"&&!!entry.channels?.ds30?.length)||
+   (i.key==="ds31_channels_view"&&!!entry.channels?.ds31?.length)||
+   (i.key==="us_channels_view"&&!!(entry.channels?.us30?.length||entry.channels?.us31?.length))
+  );
+  const other=entry.entities.filter(i=>i.available&&!duplicateChannelView(i)&&(i.group==="events"||i.group==="interfaces"||i.group==="details"||i.domain==="select"));
   if(other.length){const body=el("div","rows");for(const i of other)body.append(this.row(i));tables.append(this.details("További diagnosztikai adatok",body,"other",false))}
   if(tables.childElementCount)main.append(tables);
   main.append(el("p","footer","Helyi Home Assistant entitások és a legutóbbi modemlekérdezés. A név, jelszó, titkosítás, porttovábbítás, DMZ és gyári visszaállítás az integráció fogaskerék / Konfigurálás menüjében kezelhető, az adott modell támogatása szerint."));

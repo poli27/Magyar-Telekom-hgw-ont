@@ -245,3 +245,16 @@ class TestGuest(unittest.TestCase):
   self.assertFalse(api._valid_set(api.GUEST_APS[0],{"IsolationEnable":0}))
   self.assertFalse(api._valid_set(api.GUEST_APS[0]+"Security.",{"SAEPassphrase":"SyntheticKey123"}))
   with self.assertRaises(api.KaonError):self.c._get([api.GUEST_KEYS[0]+"KeyPassphrase"])
+
+
+class NativeClients(unittest.TestCase):
+ def test_verified_numeric_host_map(self):
+  raw={"1":{"Active":1,"HostName":"Example-PC","PhysAddress":"02:00:00:00:00:01","InterfaceType":"Ethernet","IPAddress":"192.0.2.10","IPv4Address":{"1":{"IPAddress":"192.0.2.10"},"2":{"IPAddress":"192.0.2.11"}},"IPv6Address":{"1":{"IPAddress":"fe80::1"},"2":{"IPAddress":"2001:db8::1"}},"ActiveLastChange":"2026-01-02T03:04:05.123456789Z","WANStats":{"unused":"DONTDUMP"}},"2":{"Active":0,"PhysAddress":"02:00:00:00:00:02","HostName":"Example-Other","InterfaceType":"Other","IPAddress":"192.0.2.12"}}
+  a,b=api.parse_clients(raw)
+  self.assertIs(a["online"],True);self.assertIs(b["online"],False)
+  self.assertEqual(a["ipv4"],"192.0.2.10, 192.0.2.11");self.assertEqual(a["ipv6"],"2001:db8::1");self.assertEqual(a["ipv6_link_local"],"fe80::1")
+  self.assertEqual(a["activity_changed_at"],"2026-01-02T03:04:05.123456789Z")
+  self.assertIsNone(a["connected_seconds"]);self.assertIsNone(a["expires_seconds"])
+  self.assertNotIn("DONTDUMP",str(a));self.assertEqual(api.parse_clients({}),[])
+  with self.assertRaises(ValueError):api.parse_clients({"1":raw["1"],"2":raw["1"]})
+  with self.assertRaises(ValueError):api.parse_clients([])

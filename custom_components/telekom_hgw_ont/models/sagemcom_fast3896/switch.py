@@ -10,6 +10,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import Fast3896ConfigEntry
 from .entity import Fast3896Entity
 from .network_data import as_bool, router_mode
+from ...support_log import record, classify
 from .api import SagemcomError
 
 DESCRIPTIONS = (
@@ -81,8 +82,10 @@ class WifiSwitch(Fast3896Entity, SwitchEntity):
         try:
             actual = await self.coordinator.client.async_set_wifi(self._band, enabled)
         except SagemcomError as err:
-            raise HomeAssistantError(str(err)) from err
+            record(self.coordinator.hass,self.coordinator.config_entry,"wifi",classify(err))
+            raise HomeAssistantError("A Wi-Fi változtatás nem igazolható.") from None
         if actual is not enabled:
+            record(self.coordinator.hass,self.coordinator.config_entry,"wifi","unconfirmed")
             raise HomeAssistantError("A modem nem igazolta a Wi-Fi változást")
         # Update existing data without starting a second new login immediately.
         data = dict(self.coordinator.data or {})
@@ -90,6 +93,7 @@ class WifiSwitch(Fast3896Entity, SwitchEntity):
         net[self._band] = actual
         data["network"] = net
         self.coordinator.async_set_updated_data(data)
+        record(self.coordinator.hass,self.coordinator.config_entry,"wifi","success")
 
     async def async_turn_on(self, **kwargs):
         await self._change(True)

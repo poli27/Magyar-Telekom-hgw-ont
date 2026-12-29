@@ -13,13 +13,14 @@ from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 
+from .diagnostics import build_diagnostics
 from .registry import DOMAIN,MODELS,entry_model
-from .dashboard_data import describe_entity,channel_rows,interfaces,measurements,documents_log,freshness,nat_rules
+from .dashboard_data import describe_entity,channel_rows,interfaces,measurements,documents_log,freshness,nat_rules,client_snapshot
 
 _LOGGER=logging.getLogger(__name__)
 _KEY=f"{DOMAIN}.sidebar"
 _PATHS=("telekom-hgw-ont","telekom-hgw-ont-modems","telekom-hgw-ont-monitor")
-_ASSET="/telekom_hgw_ont_assets/panel-0.1.1.js"
+_ASSET="/telekom_hgw_ont_assets/panel-0.1.2.js"
 
 @dataclass
 class PanelState:
@@ -46,6 +47,7 @@ async def async_add_entry(hass,entry):
             state.assets=True
         if not state.websocket:
             websocket_api.async_register_command(hass,ws_snapshot)
+            websocket_api.async_register_command(hass,ws_support_export)
             state.websocket=True
         if state.path and frontend.async_panel_exists(hass,state.path):return
         state.path=None
@@ -55,7 +57,7 @@ async def async_add_entry(hass,entry):
                 await panel_custom.async_register_panel(hass,frontend_url_path=path,
                     webcomponent_name="telekom-hgw-ont-panel",sidebar_title="Telekom HGW és ONT",
                     sidebar_icon="mdi:router-network",module_url=_ASSET,require_admin=True,
-                    config={"version":"0.1.1"})
+                    config={"version":"0.1.2"})
             except ValueError:
                 # Another integration may register the same route during startup.
                 continue
@@ -93,6 +95,7 @@ def build_snapshot(hass):
         if coord is None:continue
         raw=coord.data or {}
         pending=bool(entry.options.get("factory_reset_pending"))
+        age=freshness(coord,raw,pending)
         items=[]
         for entity in er.async_entries_for_config_entry(registry,entry.entry_id):
             item=describe_entity(entity,entry,hass.states.get(entity.entity_id))
@@ -104,13 +107,26 @@ def build_snapshot(hass):
                            if e.platform==DOMAIN and e.device_id and e.config_entry_id==entry.entry_id})
         output.append({"entry_id":entry.entry_id,"title":entry.title,"model":model,"model_name":MODELS[model],
           "device_id":device_ids[0] if len(device_ids)==1 else None,
-          "pending":pending,"freshness":freshness(coord,raw,pending),
+          "pending":pending,"freshness":age,
           "entities":items,"channels":channel_rows(raw,model),"interfaces":interfaces(raw),
-          "measurements":measurements(raw),"events":documents_log(raw),"nat_rules":nat_rules(raw)})
-    return {"entries":output,"version":"0.1.1"}
+          "measurements":measurements(raw),"events":documents_log(raw),"nat_rules":nat_rules(raw),"clients":client_snapshot(raw,model,age,pending)})
+    return {"entries":output,"version":"0.1.2"}
 
 @websocket_api.websocket_command({"type":f"{DOMAIN}/dashboard"})
 @websocket_api.require_admin
 @callback
 def ws_snapshot(hass,connection,msg):
     connection.send_result(msg["id"],build_snapshot(hass))
+
+@websocket_api.websocket_command({"type":f"{DOMAIN}/support_export","entry_id":str})
+@websocket_api.require_admin
+@callback
+def ws_support_export(hass,connection,msg):
+    state=hass.data.get(_KEY)
+    requested=msg.get("entry_id")
+    if state is not None and isinstance(requested,str) and requested in state.entries:
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if entry.entry_id==requested:
+                connection.send_result(msg["id"],build_diagnostics(hass,entry))
+                return
+    connection.send_error(msg["id"],"not_found","Modem diagnostic report unavailable")

@@ -13,6 +13,7 @@ import socket
 import ssl
 import threading
 import time
+from .clients import parse_clients
 from .parser import (parse_cm,parse_system,parse_wan,parse_lan,parse_internet,parse_startup,
                      parse_channels,summarize_channels,parse_wifi,parse_wps,parse_interfaces,parse_security_log)
 from .wifi import KaonWifiForm,WifiError,valid_payload
@@ -38,9 +39,11 @@ MTA_LINE="/api/mta/status/line"
 NAT="/api/access-control/nat/port-forwarding"
 DMZ="/api/access-control/dmz-host"
 LAN4="/api/network/lan-ipv4"
+CLIENT_DHCP4="/api/device/info/dhcpv4"
+CLIENT_ARP="/api/device/info/arptable"
 RESET="/api/operation/factory-reset"
 REBOOT="/api/operation/reboot"
-_READ_PATHS=frozenset((AUTH_PATH,CM,SYSTEM,WAN,LAN,NET,INTERNET,STARTUP,DOWN,UP,WIRELESS,WPS,LOG,MTA_STARTUP,MTA_LINE,NAT,DMZ,LAN4))
+_READ_PATHS=frozenset((CLIENT_DHCP4,CLIENT_ARP,AUTH_PATH,CM,SYSTEM,WAN,LAN,NET,INTERNET,STARTUP,DOWN,UP,WIRELESS,WPS,LOG,MTA_STARTUP,MTA_LINE,NAT,DMZ,LAN4))
 _WRITE_PATHS=frozenset((WIRELESS,))
 
 class KaonError(Exception):
@@ -282,6 +285,16 @@ class KaonClient:
                         data["dmz_writable"]=True
         except (TokenExpired,AuthenticationError):raise
         except (KaonError,ValueError):pass
+        try:
+            clients=parse_clients(self._request("GET",CLIENT_DHCP4),self._request("GET",CLIENT_ARP))
+        except (TokenExpired,AuthenticationError):raise
+        except (KaonError,ValueError):
+            data["client_list_status"]="unavailable"
+        else:
+            data["client_list_status"]="available"
+            data["connected_clients"]=clients
+            # This firmware reports only leases/ARP, not online association.
+            # Do not publish a misleading active-client count sensor.
         data["last_success"]=datetime.now(timezone.utc)
         return data
 

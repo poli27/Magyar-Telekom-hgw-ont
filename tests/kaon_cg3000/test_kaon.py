@@ -41,6 +41,7 @@ ONLINE={"index":2,"id":2,"lock-status":"Locked","channel-type":"SC-QAM Downstrea
 OFDM=dict(ONLINE,index=3,id=3,**{"channel-type":"OFDM Downstream","snr":"35.9 dB","receive-level":"-9.2 dBmV"})
 US={"index":1,"id":8,"lock-status":"Locked","channel-type":"ATDMA","frequency":"35800000 Hz","width":"6400000 Hz","level":"44.2 dBmV","mod-pro-id":"1"}
 PAGES={
+ api.CLIENT_DHCP4:{"out-body":[]},api.CLIENT_ARP:{"out-body":[]},
  api.CM:{"out-body":{"hardware-version":"CG3000 REV: V1.2","software-version":"1.2.44","cm-sn":"SYNTHETIC",
                      "specification":"Docsis 3.1","network-access":"Denied","board-temperature":"25 degree Celsius","uptime":"0D 0H 3M 8S"}},
  api.SYSTEM:{"out-body":{"software-version":"1.02.54","uptime":"0D 0H 5M 8S"}},
@@ -260,3 +261,13 @@ class NatTests(unittest.TestCase):
   self.assertFalse(self.nat.valid_kaon_payload("PUT",api.DMZ,{"in-body":{"dmz-host":False,"ip-address":""}}))
   with self.assertRaises(api.FormUnavailable):self.c.change_wifi(0,"guest_radio",True)
   self.assertNotIn("enc-key",repr(parser.parse_wifi(fixture())))
+
+class NativeClients(unittest.TestCase):
+ def test_dhcp_arp_not_association(self):
+  dhcp={"out-body":[{"hostname":"Example-PC","ipaddress":"192.0.2.10","macaddress":"02:00:00:00:00:01","duration":"2 minutes, 30 seconds","expires":"2 minutes, 0 seconds","subnet":"255.255.255.0"}]}
+  arp={"out-body":[{"hw-address":"02:00:00:00:00:01","ip-address":"192.0.2.10","interface":"br0","flags":"0x2"},{"hw-address":"02:00:00:00:00:02","ip-address":"192.0.2.11","interface":"privbr","flags":"0x2"}]}
+  a=api.parse_clients(dhcp,arp)
+  self.assertEqual(len(a),1);self.assertEqual(a[0]["hostname"],"Example-PC");self.assertEqual(a[0]["expires_seconds"],120)
+  self.assertEqual(a[0]["interface"],"br0 (LAN bridge)");self.assertIsNone(a[0]["online"]);self.assertIsNone(a[0]["connected_seconds"])
+  self.assertNotIn("subnet",a[0]);self.assertEqual(api.parse_clients({"out-body":[]},{"out-body":[]}),[])
+  with self.assertRaises(ValueError):api.parse_clients({},arp)

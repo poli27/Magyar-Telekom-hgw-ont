@@ -6,8 +6,10 @@ from hmac import compare_digest
 from http.client import HTTPSConnection,HTTPException
 from urllib.parse import urlencode
 import ipaddress,json,re,socket,ssl,threading,time
+from .clients import parse_clients
 from .nat import NatError,parse_mappings,valid_rule,valid_dmz,overlap
 AUTH="/api/v1/auth/token";BATCH="/seBatch";COMMANDS="/commands"
+CLIENTS="Device.Hosts.Host."
 NAT="Device.NAT.PortMapping."
 DMZ="Device.Firewall.DMZ.1."
 DMZ_DEST=DMZ+"DestIP"
@@ -51,7 +53,7 @@ GUEST_READS=tuple([p+k for p in GUEST_APS for k in ("Enable","Status","Security.
 NETWORKS=tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16"))
 MAX_BODY=3_000_000
 READ_PATHS=frozenset([INFO+x for x in ("ModelName","SerialNumber","Manufacturer","SoftwareVersion","HardwareVersion","UpTime")]+
-    [PON,OPT,MEM,CLOCK,MODE,LANIP,LANMAC,WAN6,WANSTATS+"BytesSent",WANSTATS+"BytesReceived",STEERING,"KaonManager.WanMode","KaonManager.SupportedWanModes"]+
+    [CLIENTS,PON,OPT,MEM,CLOCK,MODE,LANIP,LANMAC,WAN6,WANSTATS+"BytesSent",WANSTATS+"BytesReceived",STEERING,"KaonManager.WanMode","KaonManager.SupportedWanModes"]+
     list(RADIOS)+list(SSIDS)+list(GUEST_SSIDS)+list(GUEST_READS)+
     [p+k for p in APS+GUEST_APS for k in ("Enable","Status","Security.ModeEnabled","Security.ModesAvailable")]+[WAN4,WAN6RA,DNS,INFO+"ProcessStatus.CPUUsage",NAT,LANMASK,DMZ_DEST,DMZ_ENABLE])
 KEY_READS=frozenset([p+k for p in KEYS for k in ("KeyPassphrase","SAEPassphrase")]+[p+"KeyPassphrase" for p in GUEST_KEYS])
@@ -329,6 +331,15 @@ class KaonClient:
                     out["dmz_destination"]=dmz_dest or "—"
                     out["dmz_writable"]=raw.get(MODE)=="vlanmode_ppp" and bool(out.get("lan_ipv4")) and bool(out.get("lan_mask"))
                 out.update(self._wifi_state(raw))
+                try:
+                    clients=parse_clients(self._get([CLIENTS]).get(CLIENTS))
+                except AuthenticationError:raise
+                except (KaonError,ValueError):
+                    out["client_list_status"]="unavailable"
+                else:
+                    out["client_list_status"]="available"
+                    out["connected_clients"]=clients
+                    out["connected_clients_count"]=sum(row["online"] is True for row in clients)
                 out["last_success"]=datetime.now(timezone.utc)
                 return out
             finally:self.close()

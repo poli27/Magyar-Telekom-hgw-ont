@@ -176,3 +176,17 @@ class TestGuest(unittest.TestCase):
   self.assertFalse(self.c._valid_write("PATCH",api.GUEST[0],{"SSID":"Guest","Password":"SyntheticKey123","ModeEnabled":"None","Enable":1}))
   self.assertFalse(self.c._valid_write("PATCH",api.GUEST[0],{"Enable":1,"MainWifiEnabled":1}))
   self.assertFalse(self.c._valid_write("PATCH",api.GUEST[0]+"/",{"Enable":1}))
+
+
+class NativeClients(unittest.TestCase):
+ def test_active_lan_and_inactive_wifi(self):
+  raw=[{"active":1,"hostName":"Example-PC","macAddress":"02:00:00:00:00:01","interfaceType":"LAN","ipAddress":["192.0.2.10","2001:db8::1","fe80::1"],"remainingLease":86279,"type":"Client","parentID":"DONTDUMP"},{"active":0,"hostName":"Example-WiFi","macAddress":"02:00:00:00:00:02","interfaceType":"Wi-Fi","ipAddress":["192.0.2.11"],"remainingLease":85400,"type":"Client","signalStrength":0}]
+  a,b=api.parse_clients(raw)
+  self.assertIs(a["online"],True);self.assertIs(b["online"],False)
+  self.assertEqual(a["ipv4"],"192.0.2.10");self.assertEqual(a["ipv6"],"2001:db8::1");self.assertEqual(a["ipv6_link_local"],"fe80::1")
+  self.assertEqual(b["interface"],"Wi-Fi");self.assertEqual(b["expires_seconds"],85400)
+  self.assertIsNone(a["connected_seconds"])
+  self.assertNotIn("DONTDUMP",str(a));self.assertNotIn("signalStrength",b)
+  self.assertEqual(api.parse_clients([]),[])
+  with self.assertRaises(ValueError):api.parse_clients([raw[0],raw[0]])
+  with self.assertRaises(ValueError):api.parse_clients({"error":"invalid"})

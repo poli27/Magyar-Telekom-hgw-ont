@@ -11,6 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import Fast3896ConfigEntry
+from ...support_log import record, classify
 from .api import SagemcomError
 from .entity import Fast3896Entity
 
@@ -47,7 +48,7 @@ class Fast3896RestartButton(Fast3896Entity, ButtonEntity):
         try:
             await self.coordinator.client.async_reboot()
         except (SagemcomError, TimeoutError) as err:
-            raise HomeAssistantError(
-                f"Nem igazolható a modem újraindítása: {err}. Ne ismételd meg azonnal."
-            ) from err
+            record(self.coordinator.hass,self.coordinator.config_entry,"maintenance",classify(err))
+            raise HomeAssistantError("Nem igazolható a modem újraindítása. Ne ismételd meg azonnal.") from None
+        record(self.coordinator.hass,self.coordinator.config_entry,"maintenance","requested")
         _LOGGER.warning("Modem restart explicitly requested")

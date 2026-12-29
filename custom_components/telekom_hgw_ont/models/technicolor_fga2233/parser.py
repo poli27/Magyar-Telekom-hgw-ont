@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 import math
+import ipaddress
 import re
 from typing import Any
 
@@ -338,3 +339,68 @@ def parse_wifi(html,prefix):
 
 def parse_diagnostics(html):
     return {k:_normalize_text(v) for k,v in _pairs(html,_DIAG).items()}
+
+
+# Authenticated native FGA2233 Devices -> IPv6 devices modal. The live
+# firmware exposes the IPv4, IPv6 and link-layer device list in this table.
+# Do not infer presence from DHCP leases or probe client addresses.
+_CLIENT_HEADERS=("status","hostname","ipv4","mac address","interface",
+                 "connected time","expires in","ipv6","ipv6 link local addr",
+                 "priority","priority")
+_MAX_CLIENTS=512
+
+def _client_ip(value,version):
+    try:
+        addr=ipaddress.ip_address(value.strip())
+    except (ValueError,TypeError,AttributeError):return None
+    return str(addr) if addr.version==version and not addr.is_unspecified else None
+
+def _client_mac(value):
+    if not isinstance(value,str):return None
+    v=value.strip().replace(":","").replace("-","")
+    return ":".join(v[i:i+2].upper() for i in range(0,12,2)) if re.fullmatch(r"[a-fA-F0-9]{12}",v) and v!="000000000000" and v.lower()!="ffffffffffff" else None
+
+def _client_text(value,limit=120):
+    v=_normalize_text(value)
+    if not v or len(v)>limit or any(ord(c)<32 or ord(c)==127 for c in v):return None
+    return v
+
+def parse_clients(html):
+    """Return sanitized native table rows, or raise on an unrecognized page.
+
+    Native green status is verified live against a wired PC. Other colors
+    are not interpreted as online/offline without independent evidence.
+    Only exact table headers and the observed cell layout are accepted.
+    """
+    matches=[]
+    for table in _parse(html):
+        if table.tag!="table":continue
+        headers=tuple(_label_key(c.text()) for c in table.descendants() if c.tag=="th")
+        if headers==_CLIENT_HEADERS:matches.append(table)
+    if len(matches)!=1:raise ValueError("Unverified FGA2233 device table")
+    rows=[]; seen=set()
+    for tr in matches[0].descendants():
+        if tr.tag!="tr":continue
+        cols=[cell for cell in tr.descendants() if cell.tag=="td"]
+        if not cols:continue
+        if len(cols)!=len(_CLIENT_HEADERS) or any("data-title" not in cell.attrs for cell in cols):
+            raise ValueError("Unverified FGA2233 client row")
+        values=[c.text().strip() for c in cols]
+        lights=[c for c in cols[0].descendants() if c.has_class("light")]
+        online=True if len(lights)==1 and lights[0].has_class("green") else None
+        hostname=_client_text(values[1],253)
+        ipv4=_client_ip(values[2],4)
+        mac=_client_mac(values[3])
+        ipv6=_client_ip(values[7],6)
+        ipv6_link_local=_client_ip(values[8],6)
+        if not (hostname or ipv4 or mac or ipv6 or ipv6_link_local):
+            raise ValueError("Unverified empty FGA2233 client row")
+        # A duplicate MAC is ambiguous; do not inflate the connected count.
+        if mac is not None and mac in seen:
+            raise ValueError("Duplicate FGA2233 client identity")
+        if mac is not None:seen.add(mac)
+        rows.append({"hostname":hostname,"ipv4":ipv4,"mac":mac,"interface":_client_text(values[4]),
+                     "online":online,"connected_seconds":_duration(values[5]),"expires_seconds":_duration(values[6]),
+                     "ipv6":ipv6,"ipv6_link_local":ipv6_link_local})
+        if len(rows)>_MAX_CLIENTS:raise ValueError("FGA2233 client table exceeds limit")
+    return rows

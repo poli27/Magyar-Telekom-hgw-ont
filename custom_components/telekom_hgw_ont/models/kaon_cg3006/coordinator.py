@@ -7,6 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from ...support_log import log_operation, safe_error
 from .api import KaonClient, AuthenticationError, KaonError
 from .const import DOMAIN, CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, CONF_RESET_PENDING
 
@@ -19,17 +20,19 @@ class KaonCoordinator(DataUpdateCoordinator):
         self.client = client
         self.entry = entry
 
+    @log_operation("poll")
     async def _async_update_data(self):
         if self.entry.options.get(CONF_RESET_PENDING):
-            raise UpdateFailed("modem factory reset pending; use the Reconnect options after reset")
+            raise safe_error(UpdateFailed,"modem factory reset pending; use the Reconnect options after reset",reason="maintenance_pending")
         try:
             return await self.hass.async_add_executor_job(self.client.poll)
-        except AuthenticationError:
-            raise ConfigEntryAuthFailed("modem authentication failed") from None
-        except KaonError:
-            raise UpdateFailed("modem could not return a valid response") from None
+        except AuthenticationError as err:
+            raise safe_error(ConfigEntryAuthFailed,"modem authentication failed",err) from None
+        except KaonError as err:
+            raise safe_error(UpdateFailed,"modem could not return a valid response",err) from None
 
 
+    @log_operation("wifi")
     async def async_change_wifi(self,band,field,wanted):
         if self.entry.options.get(CONF_RESET_PENDING):
             raise KaonError("modem factory reset pending")
@@ -38,6 +41,7 @@ class KaonCoordinator(DataUpdateCoordinator):
         await self.async_request_refresh()
         return result
 
+    @log_operation("maintenance")
     async def async_system_action(self,action,confirmed):
         if self.entry.options.get(CONF_RESET_PENDING):
             raise KaonError("modem factory reset pending")

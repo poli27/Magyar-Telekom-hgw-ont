@@ -16,7 +16,7 @@ import ssl
 import threading
 import time
 from urllib.parse import urlencode
-from .parser import (parse_system, parse_gpon, parse_internet, parse_lan, parse_wifi, parse_diagnostics, parse_interfaces, _parse)
+from .parser import (parse_system, parse_gpon, parse_internet, parse_lan, parse_wifi, parse_diagnostics, parse_interfaces, parse_clients, _parse)
 from .wifi_form import WIFI, GUEST, WifiForm, FormError, valid_payload, CSRF_RE, visible_key
 
 N = int("""AC6BDB41 324A9A9B F166DE5E 1389582F AF72B665 1987EE07 FC319294
@@ -36,10 +36,11 @@ _NETWORKS = tuple(ipaddress.ip_network(s) for s in ("10.0.0.0/8","172.16.0.0/12"
 _MAX_BODY = 2_500_000
 SYSTEM = "/modals/system-info-modal.lp"
 RESET = "/modals/system-config-modal.lp"
+CLIENTS = "/modals/ipv6devices-modal.lp"
 _GUEST = GUEST
 GUEST_VERIFIED={0:{"radio","ssid","password","security"},1:{"radio","ssid","password","security"}}
 GUEST_SECURITY=("wpa2-psk","wpa2-wpa3-psk")
-_READ_PATHS = frozenset(("/",SYSTEM,RESET,"/modals/gpon-info-modal.lp","/modals/internet-modal.lp",
+_READ_PATHS = frozenset(("/",SYSTEM,RESET,CLIENTS,"/modals/gpon-info-modal.lp","/modals/internet-modal.lp",
     "/modals/ethernet-modal.lp","/modals/diagnostics-connection-modal.lp","/modals/diagnostics-network-modal.lp",*WIFI,*_GUEST))
 
 
@@ -324,6 +325,19 @@ class FGA2233Client:
                 data[guest+"_ssid_writable"]=False
                 data[guest+"_password_writable"]=False
                 data[guest+"_security_options"]=[]
+        # Same authenticated poll, only the explicitly verified native GET.
+        # Keep client details in coordinator memory; never entity attributes,
+        # diagnostics, logs, storage or a separate network scan.
+        try:
+            clients=parse_clients(self._request("GET",CLIENTS))
+        except AuthenticationError:raise
+        except (OntError,ValueError):
+            data["client_list_status"]="unavailable"
+        else:
+            data["client_list_status"]="available"
+            data["connected_clients"]=clients
+            # Green was verified live; unknown states are not guessed.
+            data["connected_clients_count"]=sum(row["online"] is True for row in clients)
         data["last_success"]=datetime.now(timezone.utc)
         return data
 

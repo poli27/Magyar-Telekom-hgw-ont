@@ -5,9 +5,10 @@ import http.client
 import json
 import secrets
 import ssl
+import errno
 from urllib.parse import urlencode
 
-from api import Fast3896Client, SagemcomError, SagemcomAuthError, SagemcomConnectionError, _sha512, _AUTH_ERRORS
+from api import Fast3896Client, SagemcomError, SagemcomAuthError, SagemcomConnectionError, SagemcomCertificateError, SagemcomTimeoutError, SagemcomRefusedError, SagemcomUnreachableError, _sha512, _AUTH_ERRORS
 
 
 HOST = "192.168.100.1"
@@ -72,7 +73,12 @@ class TelekomClient(Fast3896Client):
             data = await asyncio.to_thread(self._exchange, payload)
         except (OSError, http.client.HTTPException, SagemcomConnectionError) as err:
             self.close()
-            raise SagemcomConnectionError(f"Telekom {stage}: {type(err).__name__}: {err}") from None
+            kind=SagemcomConnectionError
+            if isinstance(err,ssl.SSLError):kind=SagemcomCertificateError
+            elif isinstance(err,TimeoutError):kind=SagemcomTimeoutError
+            elif isinstance(err,ConnectionRefusedError):kind=SagemcomRefusedError
+            elif isinstance(err,OSError) and err.errno in (errno.ENETUNREACH,errno.EHOSTUNREACH,errno.ENETDOWN):kind=SagemcomUnreachableError
+            raise kind("Native modem connection unavailable") from None
         reply = data.get("reply", {})
         acts = reply.get("actions") or []
         outer = reply.get("error", {}).get("description", "")

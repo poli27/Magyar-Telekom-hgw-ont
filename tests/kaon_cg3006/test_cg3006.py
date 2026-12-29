@@ -117,3 +117,17 @@ class TestWrites(unittest.TestCase):
    self.assertEqual(self.c.system_action("system_reset",True),"uncertain")
    self.assertTrue(self.c._reset_pending)
    ubus.assert_called_once_with("webdevice.software","factory",{},write=True)
+
+class NativeClients(unittest.TestCase):
+ def test_lease_only_list_and_fixed_ubus(self):
+  raw={"result":{"leased_devices":[{"ip":"192.0.2.10","mac":"02:00:00:00:00:01","name":"Example-PC","unexpected":"DONTDUMP"}]}}
+  a=api.parse_clients(raw)[0]
+  self.assertEqual(a["ipv4"],"192.0.2.10");self.assertIsNone(a["online"]);self.assertIsNone(a["interface"]);self.assertIsNone(a["expires_seconds"])
+  self.assertNotIn("DONTDUMP",str(a))
+  self.assertEqual(api.parse_clients({"result":{"leased_devices":[]}}),[])
+  self.assertIn(("webdevice.dhcp","get_devices"),api.READS)
+  self.assertNotIn(("file","read"),api.READS)
+  c=api.KaonClient("192.168.10.1","admin","syntheticSecret","a"*64)
+  c._authenticated=True
+  with self.assertRaises(api.KaonError):c._ubus("webdevice.dhcp","get_devices",{"unverified":1})
+  with self.assertRaises(ValueError):api.parse_clients({"result":{}})

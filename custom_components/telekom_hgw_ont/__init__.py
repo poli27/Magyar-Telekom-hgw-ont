@@ -6,6 +6,7 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
+from .support_log import record, clear, classify
 from .registry import adapter, entry_model, load_runtime
 
 _LOGGER = logging.getLogger(__name__)
@@ -18,8 +19,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise ConfigEntryError("Unknown modem model; please reconfigure the integration") from None
     if not entry.unique_id:
         raise ConfigEntryError("Modem identity missing; please reconfigure the integration")
-    selected=await hass.async_add_executor_job(load_runtime,model)
-    result=await selected.async_setup_entry(hass,entry)
+    record(hass,entry,"setup","requested")
+    try:
+        selected=await hass.async_add_executor_job(load_runtime,model)
+        result=await selected.async_setup_entry(hass,entry)
+    except Exception as err:
+        record(hass,entry,"setup",classify(err));raise
+    record(hass,entry,"setup","success" if result else "not_applied")
     if result:
         try:
             from .dashboard import async_add_entry
@@ -38,3 +44,7 @@ async def async_unload_entry(hass: HomeAssistant,entry: ConfigEntry) -> bool:
         except Exception:
             _LOGGER.warning("Telekom sidebar cleanup failed")
     return result
+
+
+async def async_remove_entry(hass: HomeAssistant,entry: ConfigEntry) -> None:
+    clear(hass,entry)

@@ -6,6 +6,7 @@ from hmac import compare_digest
 from http.client import HTTPSConnection,HTTPException
 from urllib.parse import urlencode
 import ipaddress,json,re,socket,ssl,threading,time
+from .clients import parse_clients
 from .nat import NatError,valid_rule,valid_dmz,overlap,parse_mappings
 AUTH="/api/v1/auth/token"
 BASE="/api/int"
@@ -15,7 +16,8 @@ MAIN=(BASE+"/wifi/main/2.4",BASE+"/wifi/main/5")
 GUEST=(BASE+"/wifi/guest/2.4",BASE+"/wifi/guest/5")
 GUEST_MODES=("WPA2-Personal","WPA3-Personal","WPA2-WPA3-Personal")
 STEER=BASE+"/wifi/band-steering/";NAT=BASE+"/port-forwarding/";DMZ=BASE+"/dmz-host/";POWER=BASE+"/power/";STATUS=BASE+"/status"
-READ_PATHS=frozenset((COMMON,DASH,LAN4,LAN6,WANLIST,WANSTATUS,WIFIINFO,*MAIN,*GUEST,STEER,NAT,DMZ,POWER,STATUS))
+CLIENTS=BASE+"/device-list"
+READ_PATHS=frozenset((CLIENTS,COMMON,DASH,LAN4,LAN6,WANLIST,WANSTATUS,WIFIINFO,*MAIN,*GUEST,STEER,NAT,DMZ,POWER,STATUS))
 # Native Wi-Fi profile/radio and maintenance contracts are experimental:
 # lab firmware dropped its connection. Enable only explicit user actions,
 # and never present a successful write without matching readback.
@@ -284,6 +286,15 @@ class KaonClient:
                 if isinstance(dmz,dict) and isinstance(dmz.get("DestIP"),str) and _bool(dmz.get("Enable")) is not None:
                     out["dmz_enabled"]=_bool(dmz["Enable"]);out["dmz_status"]=_label(dmz["Enable"])
                     out["dmz_destination"]=dmz["DestIP"] or "—";out["dmz_writable"]=DMZ_VERIFIED and _bool(wan.get("isBridge")) is False and bool(out.get("lan_ipv4")) and bool(out.get("lan_mask"))
+                try:
+                    clients=parse_clients(self._optional(CLIENTS))
+                except AuthenticationError:raise
+                except (KaonError,ValueError):
+                    out["client_list_status"]="unavailable"
+                else:
+                    out["client_list_status"]="available"
+                    out["connected_clients"]=clients
+                    out["connected_clients_count"]=sum(row["online"] is True for row in clients)
                 out["last_success"]=datetime.now(timezone.utc)
                 return out
             finally:self.close()

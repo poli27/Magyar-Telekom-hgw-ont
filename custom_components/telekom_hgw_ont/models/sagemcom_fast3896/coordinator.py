@@ -12,6 +12,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from ...support_log import log_operation, safe_error
 from .api import Fast3896Client, SagemcomAuthError, SagemcomConnectionError, SagemcomError
 from .network_data import network_values
 from .const import (
@@ -64,21 +65,24 @@ class Fast3896Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_load_state(self) -> None:
         self._state = await self._store.async_load() or {}
 
+    @log_operation("poll")
     async def _async_update_data(self) -> dict[str, Any]:
         if self.config_entry.options.get("factory_reset_pending") or getattr(self,"_factory_pending",False):
-            raise UpdateFailed("Factory reset pending; reconnect with current modem credentials")
+            raise safe_error(UpdateFailed,"Factory reset pending; reconnect with current modem credentials",reason="maintenance_pending")
         try:
             raw = await self.client.async_poll(read_event_log=self._read_log)
         except SagemcomAuthError as err:
-            raise ConfigEntryAuthFailed(str(err)) from err
+            raise safe_error(ConfigEntryAuthFailed,"Modem authentication failed",err) from None
         except SagemcomConnectionError as err:
-            raise UpdateFailed(f"Cannot reach the modem: {err}") from err
+            raise safe_error(UpdateFailed,"Cannot reach the modem",err) from None
         except SagemcomError as err:
-            raise UpdateFailed(f"Modem error: {err}") from err
+            raise safe_error(UpdateFailed,"Modem response unavailable",err) from None
 
         now = dt_util.now()
         data = summarize_docsis(raw)
         data["network"] = network_values(raw)
+        for key in ("client_list_status","connected_clients","connected_clients_count"):
+            if key in raw:data[key]=raw[key]
         data["nat"] = raw.get("nat")
         data["routed_controls"] = raw.get("routed_controls")
         data["software_version"] = raw.get("Device/DeviceInfo/SoftwareVersion")
@@ -146,6 +150,7 @@ class Fast3896Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         return candidate
 
 
+    @log_operation("routed_control")
     async def async_routed_control(self, action, values, confirmed):
         data = (self.data or {}).get("routed_controls") or {}
         serial = data.get("serial")

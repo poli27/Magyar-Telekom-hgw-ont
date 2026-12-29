@@ -6,6 +6,7 @@ from hmac import compare_digest
 import json,re,threading,time
 from .transport import WebSocket,TransportError,private_ipv4,discover
 from .wifi import main_profile,bridge_off,valid_key,valid_ssid,encrypt_key,decrypt_key,WifiError,SAFE_MODES
+from .clients import parse_clients
 from .parser import parse_info,parse_system,parse_startup,parse_interface,parse_network,parse_wifi,parse_channels,summarize_channels,parse_modem_status,parse_board,parse_devices
 
 class KaonError(Exception):pass
@@ -20,7 +21,7 @@ def discover_fingerprint(host):
 
 READS=frozenset({("modem","get_info"),("modem","get_status"),("modem","get_startup"),
                 ("modem","get_downstream"),("modem","get_upstream"),("system","info"),
-                ("network.interface.wan","status"),("system","board"),("network.interface","dump"),("network.device","status"),("webdevice.bridge","status"),("uci","get")})
+                ("network.interface.wan","status"),("system","board"),("network.interface","dump"),("network.device","status"),("webdevice.bridge","status"),("webdevice.dhcp","get_devices"),("uci","get")})
 CREDENTIAL=("webdevice.webcredential","get")
 WRITES=frozenset({("uci","set"),("uci","commit"),("bcmwifi","wifi"),("bcmwifi","bandsteering")})
 MAINTENANCE={"system_reboot":("webdevice.software","reboot"),"system_reset":("webdevice.software","factory")}
@@ -204,6 +205,16 @@ class KaonClient:
                 ifaces,radios,bridge=self._wireless()
                 out.update(parse_wifi(ifaces,radios))
                 out.update(self._wifi_controls(ifaces,radios,bridge,out["identity_ready"]))
+                try:
+                    if not out["identity_ready"]:raise ValueError("CM identity not ready")
+                    clients=parse_clients(self._ubus("webdevice.dhcp","get_devices"))
+                except AuthenticationError:raise
+                except (KaonError,ValueError):
+                    out["client_list_status"]="unavailable"
+                else:
+                    out["client_list_status"]="available"
+                    out["connected_clients"]=clients
+                    # Lease list has no validated activity fields.
                 out["last_success"]=datetime.now(timezone.utc)
                 return out
             finally:self.close()

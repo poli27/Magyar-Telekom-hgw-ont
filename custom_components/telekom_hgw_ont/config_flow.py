@@ -10,6 +10,8 @@ from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, Tex
 
 from .registry import DOMAIN, MODELS, CONF_MODEL, SRP, HTTP, CABLE_KAON, OPTIONS, adapter, entry_model
 from .probe import probe, private_ipv4, first_use_pin, discover_pin, ProbeError, PinChanged
+from .discovery import discover
+from .support_log import classify, initial_failure, record
 from .auth import authenticate, same_binding, entry_data, http_identity, InvalidAuth, WrongModel, WrongDevice, BindingError
 
 AUTO = "auto"
@@ -61,7 +63,7 @@ def _error(err):
     if isinstance(err, InvalidAuth):return "invalid_auth"
     if isinstance(err, WrongModel):return "wrong_model"
     if isinstance(err, WrongDevice):return "wrong_device"
-    return "cannot_connect"
+    return {"timeout":"connection_timeout","refused":"connection_refused","unreachable":"connection_unreachable","tls":"tls_error","certificate_changed":"certificate_changed"}.get(classify(err),"cannot_connect")
 
 
 class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
@@ -72,22 +74,105 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
         self._pending=None
         self._replace=None
         self._new_trust=None
+        self._discovered={}
+        self._discovery_host=None
+        self._support_stage="input"
+        self._support_hint=None
 
     async def async_step_user(self,user_input=None) -> ConfigFlowResult:
+        # Discovery never runs automatically on opening the config flow.
+        if user_input is not None:
+            return await self.async_step_manual(user_input)
+        return self.async_show_menu(step_id="user",menu_options=["search","manual"])
+
+    async def async_step_search(self,user_input=None):
+        self._discovery_host=None
+        excluded={e.data.get(CONF_HOST) for e in self.hass.config_entries.async_entries()
+                  if e.domain in (DOMAIN,*MODELS) and isinstance(e.data.get(CONF_HOST),str)}
+        self._discovered=await discover(self.hass,excluded)
+        if not self._discovered:
+            initial_failure("discovery","no_match")
+            return self.async_show_menu(step_id="discovery_empty",menu_options=["manual","search"])
+        return await self.async_step_discovery_results()
+
+    async def async_step_discovery_results(self,user_input=None):
+        if not self._discovered:
+            return self.async_show_menu(step_id="discovery_empty",menu_options=["manual","search"])
+        errors={}
+        if user_input is not None:
+            host=user_input.get("discovery_host")
+            if host=="manual":
+                return await self.async_step_manual()
+            if host in self._discovered:
+                if _duplicates(self.hass,host):return self.async_abort(reason="already_configured")
+                self._discovery_host=host
+                return await self.async_step_discovery_credentials()
+            errors["base"]="cannot_connect"
+        choices={host:f"{MODELS[evidence.model] if evidence.model in MODELS else 'FGA2233 / FGA2235 (SRP)'} ({host})"
+                 for host,evidence in self._discovered.items()}
+        choices["manual"]="— Kézi IP / Manual IP —"
+        return self.async_show_form(step_id="discovery_results",
+            data_schema=vol.Schema({vol.Required("discovery_host",default=next(iter(self._discovered))):vol.In(choices)}),
+            description_placeholders={"count":str(len(self._discovered))},errors=errors)
+
+    async def async_step_discovery_credentials(self,user_input=None):
+        host=self._discovery_host
+        previous=self._discovered.get(host)
+        if previous is None:return self.async_abort(reason="cannot_connect")
+        errors={}
+        if user_input is not None:
+            try:
+                # The host is selected from discovery, never taken from the
+                # password form. Re-run the credential-free model probe before
+                # trusting that the same interface still answers.
+                self._support_stage="input";self._support_hint=previous.model or ("srp" if previous.srp else None)
+                host,user,password=_values({**user_input,CONF_HOST:host})
+                if _duplicates(self.hass,host):return self.async_abort(reason="already_configured")
+                self._support_stage="public_probe"
+                evidence=await self.hass.async_add_executor_job(probe,host)
+                if (evidence.conflict or not (evidence.model or evidence.srp)
+                        or evidence.model!=previous.model or evidence.srp!=previous.srp):
+                    raise WrongModel("Discovered public identity changed")
+                if previous.fingerprint and evidence.fingerprint!=previous.fingerprint:
+                    raise PinChanged("Discovered certificate changed")
+                self._initial=(host,user,password,evidence)
+                self._selected=evidence.model or "srp"
+                if self._selected in CABLE_KAON:return await self.async_step_isolated_modem()
+                return await self._finish_initial()
+            except AbortFlow:raise
+            except (BindingError, ProbeError) as err:
+                self._initial=None
+                initial_failure(self._support_stage,classify(err) if self._support_stage!="input" else "invalid_input",self._support_hint)
+                errors["base"]=_error(err)
+            except Exception as err:
+                self._initial=None
+                initial_failure(self._support_stage,classify(err),self._support_hint)
+                errors["base"]=_error(err)
+        return self.async_show_form(step_id="discovery_credentials",
+            data_schema=vol.Schema({
+                vol.Required(CONF_USERNAME,default="admin"):str,
+                vol.Required(CONF_PASSWORD):TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            }),description_placeholders={"host":host,"model":MODELS.get(previous.model,"FGA2233 / FGA2235 (SRP)")},errors=errors)
+
+    async def async_step_manual(self,user_input=None) -> ConfigFlowResult:
         errors={}
         defaults={}
         if user_input is not None:
             defaults={k:user_input[k] for k in (CONF_HOST,CONF_USERNAME) if k in user_input}
             try:
+                self._support_stage="input";self._support_hint=None
                 host,user,password=_values(user_input)
                 if _duplicates(self.hass,host):
                     return self.async_abort(reason="already_configured")
+                self._support_stage="public_probe"
                 evidence=await self.hass.async_add_executor_job(probe,host)
                 if evidence.conflict:
                     raise WrongModel("Conflicting public identity")
                 model=evidence.model or ("srp" if evidence.srp else None)
                 self._initial=(host,user,password,evidence)
+                self._support_hint=model
                 if model is None:
+                    initial_failure("public_probe",evidence.failure or "no_match")
                     # No login attempt occurred. Only now request the printed model.
                     return await self.async_step_choose_model()
                 self._selected=model
@@ -96,11 +181,13 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
             except AbortFlow:raise
             except (BindingError, ProbeError) as err:
                 self._initial=None
+                initial_failure(self._support_stage,classify(err) if self._support_stage!="input" else "invalid_input",self._support_hint)
                 errors["base"]=_error(err)
-            except Exception:
+            except Exception as err:
                 self._initial=None
-                errors["base"]="cannot_connect"
-        return self.async_show_form(step_id="user",data_schema=_credentials_schema(defaults,include_model=False,include_isolated=False),errors=errors)
+                initial_failure(self._support_stage,classify(err),self._support_hint)
+                errors["base"]=_error(err)
+        return self.async_show_form(step_id="manual",data_schema=_credentials_schema(defaults,include_model=False,include_isolated=False),errors=errors)
 
     async def async_step_choose_model(self,user_input=None):
         if not getattr(self,"_initial",None):return self.async_abort(reason="cannot_connect")
@@ -123,6 +210,7 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
     async def _finish_initial(self):
         host,user,password,evidence=self._initial
         selected=self._selected
+        self._support_hint=selected;self._support_stage="binding"
         self._initial=None
         self._selected=None
         try:
@@ -130,8 +218,11 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
             if evidence.model and evidence.model!=selected or evidence.srp and selected not in (*SRP,"srp"):
                 raise WrongModel("Selected interface conflicts with public model")
             if selected=="kaon_cg3006" and user!="admin":raise InvalidAuth()
+            self._support_stage="trust"
             trust=await _validated_trust(self.hass,selected,host,observed=evidence.fingerprint)
+            self._support_stage="authentication"
             binding=await authenticate(self.hass,selected,host,user,password,trust)
+            self._support_stage="binding"
             await self.async_set_unique_id(binding.identifier)
             self._abort_if_unique_id_configured()
             # Also block old per-model entries on a different IP when serial matches.
@@ -139,8 +230,12 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
                 return self.async_abort(reason="already_configured")
             return self.async_create_entry(title=f"{MODELS[binding.model]} ({host})",data=entry_data(binding,host,user,password))
         except AbortFlow:raise
-        except (BindingError,ProbeError) as err:return self.async_abort(reason=_error(err))
-        except Exception:return self.async_abort(reason="cannot_connect")
+        except (BindingError,ProbeError) as err:
+            initial_failure(self._support_stage,classify(err),self._support_hint)
+            return self.async_abort(reason=_error(err))
+        except Exception as err:
+            initial_failure(self._support_stage,classify(err),self._support_hint)
+            return self.async_abort(reason=_error(err))
 
     async def async_step_reauth(self,entry_data) -> ConfigFlowResult:
         return await self.async_step_reauth_confirm()
@@ -161,10 +256,13 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
                 await self.async_set_unique_id(binding.identifier)
                 self._abort_if_unique_id_mismatch()
                 options=dict(entry.options);options.pop("factory_reset_pending",None)
+                record(self.hass,entry,"reauth","success")
                 return self._apply(entry,binding,host,user,password,options)
             except AbortFlow:raise
-            except (BindingError,ProbeError) as err:errors["base"]=_error(err)
-            except Exception:errors["base"]="cannot_connect"
+            except (BindingError,ProbeError) as err:
+                record(self.hass,entry,"reauth",classify(err));errors["base"]=_error(err)
+            except Exception as err:
+                record(self.hass,entry,"reauth",classify(err));errors["base"]=_error(err)
         return self.async_show_form(step_id="reauth_confirm",data_schema=vol.Schema({
             vol.Required(CONF_USERNAME,default=entry.data[CONF_USERNAME]):str,
             vol.Required(CONF_PASSWORD):TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
@@ -194,8 +292,10 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
                         return await self.async_step_replace_identity()
                     return await self._finish_reconfigure(entry,host,user,password,trust)
             except AbortFlow:raise
-            except (BindingError,ProbeError) as err:errors["base"]=_error(err)
-            except Exception:errors["base"]="cannot_connect"
+            except (BindingError,ProbeError) as err:
+                record(self.hass,entry,"reconfigure",classify(err));errors["base"]=_error(err)
+            except Exception as err:
+                record(self.hass,entry,"reconfigure",classify(err));errors["base"]=_error(err)
         return self.async_show_form(step_id="reconfigure",data_schema=_credentials_schema(entry.data,include_model=False,include_isolated=entry_model(entry) in CABLE_KAON),errors=errors)
 
     async def async_step_replace_identity(self,user_input=None) -> ConfigFlowResult:
@@ -216,9 +316,9 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
                     return await self._finish_reconfigure(entry,host,user,password,trust)
                 except AbortFlow:raise
                 except (ProbeError,BindingError) as err:
-                    return self.async_abort(reason=_error(err))
-                except Exception:
-                    return self.async_abort(reason="cannot_connect")
+                    record(self.hass,entry,"reconfigure",classify(err));return self.async_abort(reason=_error(err))
+                except Exception as err:
+                    record(self.hass,entry,"reconfigure",classify(err));return self.async_abort(reason=_error(err))
         return self.async_show_form(step_id="replace_identity",data_schema=vol.Schema({vol.Required("approve",default=False):bool}),
             description_placeholders={"fingerprint":self._new_trust,"host":self._pending[0]},errors=errors)
 
@@ -228,6 +328,7 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
         await self.async_set_unique_id(binding.identifier)
         self._abort_if_unique_id_mismatch()
         options=dict(entry.options);options.pop("factory_reset_pending",None)
+        record(self.hass,entry,"reconfigure","success")
         return self._apply(entry,binding,host,user,password,options)
 
     def _apply(self,entry,binding,host,user,password,options):

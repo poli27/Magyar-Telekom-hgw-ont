@@ -12,7 +12,7 @@ from typing import Any
 SECRET=re.compile(r"password|passphrase|passwd|jelsz[oó]|secret|credential|token|fingerprint|wpa_psk|sae_key|private_key|radius.*key|enc[_-]key",re.I)
 ALLOWED_DOMAINS={"sensor","binary_sensor","switch","select","button"}
 DOCSIS_MODELS={"sagemcom_fast3896","kaon_cg3000","kaon_cg3006"}
-OVERVIEW={"model","firmware","software_version","hardware_version","uptime","cm_uptime","online_since","last_successful_poll","last_success","cable_link","docsis_status","status","internet_status","wan_status","network_access","pon_status","gpon_state","reboot_count","last_reboot_cause","reboot_cause","mode","bridge_status","network_bridge_mode","memory_used","memory_usage","cpu_usage","temperature","voltage"}
+OVERVIEW={"connected_clients_count","model","firmware","software_version","hardware_version","uptime","cm_uptime","online_since","last_successful_poll","last_success","cable_link","docsis_status","status","internet_status","wan_status","network_access","pon_status","gpon_state","reboot_count","last_reboot_cause","reboot_cause","mode","bridge_status","network_bridge_mode","memory_used","memory_usage","cpu_usage","temperature","voltage"}
 
 def scalar(value:Any,limit=250):
     if isinstance(value,bool):return value
@@ -152,3 +152,30 @@ def freshness(coordinator,data,pending=False,now=None):
     age=max(0,int(((now or datetime.now(timezone.utc))-last).total_seconds()))
     return {"status":"stale" if age>=1800 else "failed" if not coordinator.last_update_success else "fresh",
             "timestamp":last.isoformat(),"age_seconds":age}
+
+
+# Only model-specific live-verified native list APIs are advertised.
+CLIENT_LIST_MODELS=frozenset({"technicolor_fga2233","vantiva_fga2235","sagemcom_fast5670","kaon_pg2390g","kaon_pg2380g","kaon_cg3000","kaon_cg3006","sagemcom_fast3896"})
+CLIENT_FIELDS=("hostname","ipv4","mac","interface","online","connected_seconds",
+               "expires_seconds","ipv6","ipv6_link_local","activity_changed_at")
+
+def client_snapshot(raw,model,age,pending=False):
+    """Provide private native-client rows only to the admin-only panel WS.
+
+    Never expose client identifiers in a regular entity, logs or diagnostics.
+    Not supported is distinct from a successful empty table.
+    """
+    if model not in CLIENT_LIST_MODELS:
+        return {"status":"unsupported","rows":[]}
+    if pending:return {"status":"unavailable","rows":[]}
+    rows=raw.get("connected_clients")
+    if raw.get("client_list_status")!="available" or not isinstance(rows,list):
+        return {"status":"unavailable","rows":[]}
+    result=[]
+    for row in rows[:512]:
+        if not isinstance(row,dict):continue
+        item={key:scalar(row.get(key)) for key in CLIENT_FIELDS}
+        # Never pass unforeseen client metadata from an adapter.
+        result.append(item)
+    return {"status":"available" if age.get("status")=="fresh" else "stale",
+            "rows":result,"online_count":None if model in ("kaon_cg3000","kaon_cg3006") else sum(row.get("online") is True for row in result)}

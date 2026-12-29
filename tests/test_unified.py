@@ -119,7 +119,9 @@ class FlowTests(unittest.IsolatedAsyncioTestCase):
         for model in reg.MODELS:
             with self.subTest(model=model):
                 f=new_flow()
-                first=await f.async_step_user()
+                menu=await f.async_step_user()
+                self.assertEqual(menu["menu_options"],["search","manual"])
+                first=await f.async_step_manual()
                 self.assertEqual({k.key for k in first["data_schema"].schema},{"host","username","password"})
                 binder=AsyncMock(return_value=auth.Binding(model,"synthetic001",{"identity":PIN} if model in reg.HTTP else {"fingerprint":PIN}))
                 with patch.object(cfg,"probe",return_value=probe.Evidence(frozenset({model}))),patch.object(cfg,"_validated_trust",AsyncMock(return_value=PIN)),patch.object(cfg,"authenticate",binder):
@@ -266,3 +268,172 @@ class BindingTests(unittest.TestCase):
         client.login.assert_called_once();client.logout.assert_called_once()
 
 if __name__=="__main__":unittest.main()
+
+
+class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    @staticmethod
+    def adapters(*addresses,enabled=True):
+        return [{"name":"eth0","enabled":enabled,"default":True,"ipv4":[{"address":address,"network_prefix":prefix} for address,prefix in addresses]}]
+    def test_candidate_scope_and_bridge_management(self):
+        d=importlib.import_module(pkg+".discovery")
+        a=self.adapters(("192.168.10.5",24))
+        self.assertEqual(d.candidate_hosts(a,[("eth0","192.168.10.254")]),
+            ("192.168.10.254","192.168.0.1","192.168.1.1","192.168.100.1","192.168.0.254","192.168.1.254"))
+        self.assertEqual(d.candidate_hosts(a,[("other","192.168.10.254"),("eth0","8.8.8.8")]),())
+        self.assertEqual(d.candidate_hosts(self.adapters(("192.168.1.5",24))),
+            ("192.168.1.1","192.168.1.254"))
+        self.assertEqual(d.candidate_hosts(self.adapters(("192.168.1.254",24)),excluded=["192.168.1.1"]),())
+        self.assertEqual(d.candidate_hosts(self.adapters(("192.168.1.6",24),enabled=False)),())
+        self.assertEqual(d.candidate_hosts(self.adapters(("192.168.1.2",30)),[("eth0","192.168.1.3")]),("192.168.1.1",))
+    def test_kernel_route_parser(self):
+        d=importlib.import_module(pkg+".discovery")
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            p=Path(tmp)/"routes"
+            p.write_text("Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT\neth0 00000000 FE0AA8C0 0003 0 0 10 00000000 0 0 0\neth0 00000000 08080808 0003 0 0 20 00000000 0 0 0\neth1 00000000 0101A8C0 0001 0 0 1 00000000 0 0 0\n")
+            self.assertEqual(d.local_routes(p),[("eth0","192.168.10.254")])
+    async def test_native_candidate_filter_and_exclusion(self):
+        d=importlib.import_module(pkg+".discovery")
+        network=types.SimpleNamespace(async_get_adapters=AsyncMock(return_value=self.adapters(("192.168.10.5",24))))
+        components=types.ModuleType("homeassistant.components");components.network=network
+        def public(host):
+            if host=="192.168.1.1":return probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN)
+            if host=="192.168.1.254":return probe.Evidence(frozenset(),True,PIN)
+            if host=="192.168.0.1":return probe.Evidence(frozenset({"kaon_pg2380g","kaon_pg2390g"}),False,PIN)
+            if host=="192.168.0.254":raise probe.ProbeError()
+            return probe.Evidence(frozenset(),False,PIN)
+        with patch.dict(sys.modules,{"homeassistant.components":components}),patch.object(d,"local_routes",return_value=[("eth0","192.168.10.254")]),patch.object(d,"probe",side_effect=public) as native:
+            found=await d.discover(new_flow().hass,excluded=["192.168.100.1"])
+        self.assertEqual(list(found),["192.168.1.1","192.168.1.254"])
+        self.assertEqual({arg.args[0] for arg in native.call_args_list},{"192.168.10.254","192.168.0.1","192.168.1.1","192.168.0.254","192.168.1.254"})
+    async def test_no_search_on_open_or_manual(self):
+        f=new_flow()
+        with patch.object(cfg,"discover",AsyncMock()) as search:
+            menu=await f.async_step_user()
+            self.assertEqual(menu["menu_options"],["search","manual"])
+            manual=await f.async_step_manual()
+            self.assertEqual(manual["step_id"],"manual")
+            search.assert_not_awaited()
+    async def test_zero_search_results_have_manual_and_retry(self):
+        f=new_flow()
+        with patch.object(cfg,"discover",AsyncMock(return_value={})) as search,patch.object(cfg,"authenticate",AsyncMock()) as bind:
+            r=await f.async_step_search()
+            self.assertEqual(r["step_id"],"discovery_empty")
+            self.assertEqual(r["menu_options"],["manual","search"])
+            search.assert_awaited_once();bind.assert_not_awaited()
+    async def test_multiple_candidates_no_login_until_selected_and_credentials(self):
+        f=new_flow()
+        matches={"192.168.1.1":probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN),
+                 "192.168.1.254":probe.Evidence(frozenset(),True,PIN)}
+        binder=AsyncMock(return_value=sample("vantiva_fga2235"))
+        with patch.object(cfg,"discover",AsyncMock(return_value=matches)),patch.object(cfg,"probe",return_value=matches["192.168.1.254"]) as public,patch.object(cfg,"_validated_trust",AsyncMock(return_value=PIN)),patch.object(cfg,"authenticate",binder):
+            r=await f.async_step_search()
+            self.assertEqual(r["step_id"],"discovery_results")
+            self.assertEqual(r["description_placeholders"]["count"],"2")
+            invalid=await f.async_step_discovery_results({"discovery_host":"192.168.10.9"})
+            self.assertEqual(invalid["errors"]["base"],"cannot_connect")
+            r=await f.async_step_discovery_results({"discovery_host":"192.168.1.254"})
+            self.assertEqual(r["step_id"],"discovery_credentials")
+            self.assertEqual({k.key for k in r["data_schema"].schema},{"username","password"})
+            binder.assert_not_awaited();public.assert_not_called()
+            r=await f.async_step_discovery_credentials({"host":"192.168.99.99","username":"admin","password":"DummySecret"})
+            self.assertEqual(r["type"],"create")
+            self.assertEqual(r["data"]["host"],"192.168.1.254")
+            self.assertEqual(binder.call_args.args[1:3],("srp","192.168.1.254"))
+    async def test_changed_public_identity_and_certificate_never_login(self):
+        a=probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN)
+        for replacement,error in [(probe.Evidence(frozenset({"kaon_pg2390g"}),False,PIN),"wrong_model"),(probe.Evidence(frozenset({"kaon_pg2380g"}),False,NEW),"certificate_changed"),(probe.Evidence(frozenset(),False,PIN),"wrong_model")]:
+            f=new_flow()
+            with patch.object(cfg,"discover",AsyncMock(return_value={HOST:a})),patch.object(cfg,"probe",return_value=replacement),patch.object(cfg,"authenticate",AsyncMock()) as bind:
+                await f.async_step_search();await f.async_step_discovery_results({"discovery_host":HOST})
+                r=await f.async_step_discovery_credentials(INPUT)
+                self.assertEqual(r["errors"]["base"],error);bind.assert_not_awaited()
+    async def test_discovered_kaon_cable_retains_isolation_confirmation(self):
+        f=new_flow();a=probe.Evidence(frozenset({"kaon_cg3000"}),False,PIN);binder=AsyncMock(return_value=sample("kaon_cg3000"))
+        with patch.object(cfg,"discover",AsyncMock(return_value={HOST:a})),patch.object(cfg,"probe",return_value=a),patch.object(cfg,"_validated_trust",AsyncMock(return_value=PIN)),patch.object(cfg,"authenticate",binder):
+            await f.async_step_search();await f.async_step_discovery_results({"discovery_host":HOST})
+            r=await f.async_step_discovery_credentials(INPUT)
+            self.assertEqual(r["step_id"],"isolated_modem");binder.assert_not_awaited()
+            r=await f.async_step_isolated_modem({"isolated":True})
+            self.assertEqual(r["type"],"create");binder.assert_awaited_once()
+
+    async def test_timeout_budget_and_cancel_pending_probes(self):
+        d=importlib.import_module(pkg+".discovery")
+        network=types.SimpleNamespace(async_get_adapters=AsyncMock(return_value=self.adapters(("192.168.10.5",24))))
+        components=types.ModuleType("homeassistant.components");components.network=network
+        cancelled=[]
+        async def executor(fn,*args):
+            if fn is d.local_routes:return [("eth0","192.168.10.254")]
+            try:await asyncio.sleep(60)
+            finally:cancelled.append(args[0])
+        h=new_flow().hass;h.async_add_executor_job=executor
+        with patch.dict(sys.modules,{"homeassistant.components":components}),patch.object(d,"PROBE_TIMEOUT",0.01):
+            r=await asyncio.wait_for(d.discover(h),timeout=1)
+        self.assertEqual(r,{})
+        self.assertEqual(len(cancelled),6)
+
+    async def test_already_configured_not_probed_and_late_duplicate_blocks(self):
+        first=entry(host=HOST)
+        f=new_flow([first]);a=probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN)
+        with patch.object(cfg,"discover",AsyncMock(return_value={})) as search:
+            await f.async_step_search()
+            self.assertEqual(search.call_args.args[1],{HOST})
+        f=new_flow()
+        with patch.object(cfg,"discover",AsyncMock(return_value={HOST:a})),patch.object(cfg,"authenticate",AsyncMock()) as binder,patch.object(cfg,"probe") as public:
+            await f.async_step_search()
+            f.hass.config_entries.entries.append(first)
+            r=await f.async_step_discovery_results({"discovery_host":HOST})
+            self.assertEqual(r["reason"],"already_configured")
+            binder.assert_not_awaited();public.assert_not_called()
+
+    async def test_one_candidate_manual_fallback_no_auth(self):
+        f=new_flow();a=probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN)
+        with patch.object(cfg,"discover",AsyncMock(return_value={HOST:a})),patch.object(cfg,"authenticate",AsyncMock()) as binder:
+            r=await f.async_step_search()
+            self.assertEqual(r["description_placeholders"]["count"],"1")
+            r=await f.async_step_discovery_results({"discovery_host":"manual"})
+            self.assertEqual(r["step_id"],"manual");binder.assert_not_awaited()
+
+class PublicRequestContract(unittest.TestCase):
+    def test_native_public_probe_never_sends_secret_or_follows_redirect(self):
+        res=MagicMock()
+        res.status=307;res.getheader.side_effect=lambda key,default=None:"https://example.com/unsafe" if key=="Location" else default
+        conn=MagicMock();conn.getresponse.return_value=res
+        with patch.object(probe,"HTTPConnection",return_value=conn) as create:
+            body,observed=probe.read_public(HOST,80,"/",probe.monotonic()+1)
+        self.assertIsNone(body);self.assertIsNone(observed)
+        create.assert_called_once()
+        conn.request.assert_called_once_with("GET","/",headers={"Accept-Encoding":"identity","Connection":"close"})
+        self.assertNotIn("Authorization",str(conn.request.call_args))
+        self.assertNotIn("Cookie",str(conn.request.call_args))
+
+
+class InitialSupportTests(unittest.IsolatedAsyncioTestCase):
+    async def test_failed_setup_without_entry_has_safe_stage_and_code(self):
+        f=new_flow()
+        with patch.object(cfg,"probe",return_value=probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN)),patch.object(cfg,"_validated_trust",AsyncMock(side_effect=probe.ProbeError("password=SECRET host=192.0.2.10","refused"))),patch.object(cfg,"authenticate",AsyncMock()) as bind:
+            with self.assertLogs(pkg+".support",level="WARNING") as logs:
+                r=await f.async_step_manual(INPUT)
+            self.assertEqual(r["reason"],"connection_refused");bind.assert_not_awaited()
+        self.assertEqual(f.hass.config_entries.async_entries(),[])
+        text=" ".join(logs.output)
+        self.assertIn("HGW-102",text);self.assertIn("stage=trust",text)
+        for secret in ("SECRET","192.0.2.10","DummySecret",HOST,PIN):self.assertNotIn(secret,text)
+    async def test_auth_failure_stage_and_safe_native_reason(self):
+        f=new_flow()
+        with patch.object(cfg,"probe",return_value=probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN)),patch.object(cfg,"_validated_trust",AsyncMock(return_value=PIN)),patch.object(cfg,"authenticate",AsyncMock(side_effect=auth.InvalidAuth("PRIVATE TOKEN"))):
+            with self.assertLogs(pkg+".support",level="WARNING") as logs:r=await f.async_step_manual(INPUT)
+        self.assertEqual(r["reason"],"invalid_auth")
+        self.assertIn("HGW-107",logs.output[0]);self.assertIn("stage=authentication",logs.output[0]);self.assertNotIn("PRIVATE TOKEN",logs.output[0])
+    async def test_public_probe_all_unreachable_logs_before_manual_selection(self):
+        f=new_flow()
+        with patch.object(cfg,"probe",return_value=probe.Evidence(frozenset(),False,None,"unreachable")):
+            with self.assertLogs(pkg+".support",level="WARNING") as logs:r=await f.async_step_manual(INPUT)
+        self.assertEqual(r["step_id"],"choose_model");self.assertIn("HGW-103",logs.output[0]);self.assertIn("stage=public_probe",logs.output[0])
+    async def test_native_public_request_errors_never_copy_messages(self):
+        import errno
+        for exc,reason in [(TimeoutError("secret"),"timeout"),(ConnectionRefusedError("secret"),"refused"),(OSError(errno.EHOSTUNREACH,"secret"),"unreachable")]:
+            with patch.object(probe,"HTTPConnection") as ctor:
+                ctor.return_value.connect.side_effect=exc
+                with self.assertRaises(probe.ProbeError) as caught:probe.read_public(HOST,80,"/",probe.monotonic()+1)
+            self.assertEqual(caught.exception.support_reason,reason);self.assertNotIn("secret",str(caught.exception))

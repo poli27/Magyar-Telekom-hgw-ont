@@ -12,6 +12,8 @@ import re
 import ssl
 import socket
 
+from .support_log import classify
+
 LOCAL = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
 PATHS = ("/", "/2.0/gui/", "/2.0/gui/login/")
 SCRIPT = "/2.0/gui/login/js/config-login.js"
@@ -33,7 +35,9 @@ _PATTERNS = {
 
 
 class ProbeError(Exception):
-    pass
+    def __init__(self,message="Public modem interface unavailable",reason=None):
+        super().__init__(message)
+        self.support_reason=reason
 
 
 class PinChanged(ProbeError):
@@ -45,6 +49,7 @@ class Evidence:
     models: frozenset[str]
     srp: bool = False
     fingerprint: str | None = None
+    failure: str | None = None
 
     @property
     def conflict(self):
@@ -134,8 +139,8 @@ def discover_pin(host):
                 if not cert:
                     raise ProbeError("Certificate unavailable")
                 return sha256(cert).hexdigest()
-    except (OSError, ssl.SSLError):
-        raise ProbeError("HTTPS certificate unavailable") from None
+    except (OSError, ssl.SSLError) as err:
+        raise ProbeError("HTTPS certificate unavailable",classify(err)) from None
 
 
 def read_public(host, port, path, deadline, pin=None):
@@ -143,7 +148,7 @@ def read_public(host, port, path, deadline, pin=None):
         raise ProbeError("Unsupported public query")
     seconds = min(1.5, deadline - monotonic())
     if seconds <= 0:
-        raise ProbeError("Public probe deadline")
+        raise ProbeError("Public probe deadline","timeout")
     conn = HTTPSConnection(host, port, timeout=seconds, context=_context()) if port == 443 else HTTPConnection(host, port, timeout=seconds)
     try:
         conn.connect()
@@ -161,14 +166,14 @@ def read_public(host, port, path, deadline, pin=None):
         body=bytearray()
         while True:
             if monotonic()>=deadline:
-                raise ProbeError("Public probe deadline")
+                raise ProbeError("Public probe deadline","timeout")
             chunk=res.read1(min(4096,MAX_BODY+1-len(body)))
             if not chunk:break
             body+=chunk
             if len(body)>MAX_BODY:raise ProbeError("Oversized public page")
         return bytes(body), observed
-    except (OSError, HTTPException, ssl.SSLError):
-        raise ProbeError("Public modem interface unavailable") from None
+    except (OSError, HTTPException, ssl.SSLError) as err:
+        raise ProbeError("Public modem interface unavailable",classify(err)) from None
     finally:
         conn.close()
 
@@ -181,12 +186,15 @@ def probe(host):
     found = set()
     srp = False
     pin = None
+    responded=False
+    failures=set()
     for port in (443, 80):
         for path in PATHS:
             if monotonic() >= deadline:
                 break
             try:
                 body, observed = read_public(host, port, path, deadline, pin if port == 443 else None)
+                responded=True
                 if observed:
                     pin = observed
                 if body is None:
@@ -224,14 +232,16 @@ def probe(host):
                     except ProbeError:pass
             except PinChanged:
                 raise
-            except (ProbeError, ValueError):
+            except (ProbeError, ValueError) as err:
+                failures.add(classify(err))
                 continue
         if len(found)>1:
             break
     if srp and found-{"technicolor_fga2233","vantiva_fga2235"}:
         # Conflicting protocol evidence is not a candidate.
         raise ProbeError("Conflicting modem interface")
-    return Evidence(frozenset(found), srp, pin)
+    failure=next(iter(failures)) if not responded and len(failures)==1 else "connection" if not responded and failures else None
+    return Evidence(frozenset(found), srp, pin, failure)
 
 
 def first_use_pin(host, observed=None):

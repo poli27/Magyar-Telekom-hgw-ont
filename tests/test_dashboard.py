@@ -72,7 +72,7 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
         a,b=entry("a","sagemcom_fast3896"),entry("b","kaon_pg2380g");h=hass([a,b])
         await asyncio.gather(dash.async_add_entry(h,a),dash.async_add_entry(h,b))
         panel.async_register_panel.assert_awaited_once()
-        ws.async_register_command.assert_called_once()
+        self.assertEqual(ws.async_register_command.call_count,2)
         h.http.async_register_static_paths.assert_awaited_once()
         self.assertTrue(front.panels["telekom-hgw-ont"]["require_admin"])
         dash.async_remove_entry(h,a);self.assertEqual(timers,[])
@@ -81,7 +81,7 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
         panel.async_register_panel.assert_awaited_once()
         dash.async_remove_entry(h,b);timers[-1]["fn"](NOW);self.assertNotIn("telekom-hgw-ont",front.panels)
         await dash.async_add_entry(h,b);self.assertEqual(panel.async_register_panel.await_count,2)
-        h.http.async_register_static_paths.assert_awaited_once();ws.async_register_command.assert_called_once()
+        h.http.async_register_static_paths.assert_awaited_once();self.assertEqual(ws.async_register_command.call_count,2)
     async def test_preserve_existing_sidebar_route(self):
         a=entry("a","sagemcom_fast3896");h=hass([a])
         existing={"owner":"unrelated"};front.panels["telekom-hgw-ont"]=existing
@@ -140,3 +140,87 @@ class DataTests(unittest.TestCase):
         self.assertEqual(data.measurements(raw)[0]["value"],12.2)
         self.assertNotIn("password",str(data.interfaces(raw)))
 if __name__=="__main__":unittest.main()
+
+
+class ClientPrivacy(unittest.IsolatedAsyncioTestCase):
+    async def test_native_client_rows_admin_only_and_no_diagnostics(self):
+        row={"hostname":"EXAMPLE-LAN","ipv4":"192.0.2.10","mac":"02:00:00:00:00:01","interface":"Ethernet Port1","online":True,"ipv6":"2001:db8::1","password":"DONTDUMP","unexpected":"DONTDUMP"}
+        raw={"connected_clients":[row],"client_list_status":"available","connected_clients_count":1}
+        a=entry("a","technicolor_fga2233",raw)
+        h=hass([a])
+        await dash.async_add_entry(h,a)
+        snap=dash.build_snapshot(h)["entries"][0]["clients"]
+        self.assertIn(snap["status"],("available","stale"))
+        self.assertEqual(snap["online_count"],1)
+        self.assertEqual(snap["rows"][0]["hostname"],"EXAMPLE-LAN")
+        self.assertNotIn("DONTDUMP",str(snap))
+        conn=types.SimpleNamespace(user=types.SimpleNamespace(is_admin=False),send_result=MagicMock())
+        with self.assertRaises(Unauthorized):dash.ws_snapshot(h,conn,{"id":1})
+        conn.send_result.assert_not_called()
+        diag=importlib.import_module(pkg+".diagnostics")
+        exported=await diag.async_get_config_entry_diagnostics(h,a)
+        self.assertNotIn("EXAMPLE-LAN",str(exported))
+        self.assertNotIn("192.0.2.10",str(exported))
+        self.assertNotIn("connected_clients",str(exported))
+        self.assertEqual(data.client_snapshot(raw,"sagemcom_fast5655v2",{"status":"fresh"})["status"],"unsupported")
+        self.assertEqual(data.client_snapshot(raw,"vantiva_fga2235",{"status":"fresh"},True)["status"],"unavailable")
+        self.assertEqual(data.client_snapshot({"client_list_status":"available","connected_clients":[]},"vantiva_fga2235",{"status":"fresh"}),{"status":"available","rows":[],"online_count":0})
+
+
+class SupportPrivacy(unittest.IsolatedAsyncioTestCase):
+    async def test_redacted_export_admin_only_and_entry_isolation(self):
+        support=importlib.import_module(pkg+".support_log")
+        diag=importlib.import_module(pkg+".diagnostics")
+        secrets=("SECRET-SSID","token-bad","192.0.2.10","02:00:00:00:00:01","SERIAL-PRIVATE")
+        a=entry("private-entry-a","sagemcom_fast3896",{"firmware":"FAST3896_MAGYAR_sw23.83.19.23q-10","software_version":secrets[0],
+            "hardware_version":secrets[4],"docsis_status":secrets[1],"ds_locked":26,"rx_power":secrets[2],
+            "pon_status":secrets[3],"wifi_24_radio_enabled":True,"uptime":60,"connected_clients":[{"hostname":secrets[0]}],
+            "last_success":"2026-01-02T03:04:05+00:00","log_tail":[secrets[4]],"last_successful_poll":secrets[1]})
+        b=entry("private-entry-b","kaon_pg2390g",{"firmware":"1.0.6","uptime":22})
+        h=hass([a,b])
+        support.record(h,a,"poll","timeout");support.record(h,b,"wifi","auth")
+        report=await diag.async_get_config_entry_diagnostics(h,a)
+        self.assertEqual(report["data"]["firmware"],"FAST3896_MAGYAR_sw23.83.19.23q-10")
+        self.assertEqual(report["data"]["ds_locked"],26);self.assertEqual(len(report["support_events"]),1)
+        self.assertEqual(report["support_events"][0]["reason"],"timeout")
+        for secret in (*secrets,"private-entry-a","private-entry-b","NeverDumpMe123","f"*64):
+            self.assertNotIn(secret,str(report))
+        await dash.async_add_entry(h,a)
+        conn=types.SimpleNamespace(user=types.SimpleNamespace(is_admin=False),send_result=MagicMock(),send_error=MagicMock())
+        with self.assertRaises(Unauthorized):dash.ws_support_export(h,conn,{"id":1,"entry_id":a.entry_id})
+        conn.send_result.assert_not_called();conn.user.is_admin=True
+        dash.ws_support_export(h,conn,{"id":2,"entry_id":b.entry_id})
+        conn.send_error.assert_called_once();conn.send_result.assert_not_called()
+        dash.ws_support_export(h,conn,{"id":3,"entry_id":a.entry_id})
+        self.assertEqual(conn.send_result.call_args.args[1],report)
+        for i in range(support.MAX_EVENTS+10):support.record(h,a,"poll","success")
+        self.assertEqual(len(support.history(h,a)),support.MAX_EVENTS)
+        self.assertEqual(support.history(h,b)[0]["reason"],"auth")
+        support.clear(h,a);self.assertEqual(support.history(h,a),[])
+        self.assertEqual(len(support.history(h,b)),1)
+
+    async def test_runtime_operation_records_only_safe_outcome(self):
+        support=importlib.import_module(pkg+".support_log")
+        a=entry("a","kaon_pg2390g");h=hass([a])
+        class C:
+            hass=h
+            entry=a
+            @support.log_operation("wifi")
+            async def fail(self,*args,**kw):
+                raise ConnectionRefusedError("private credentials and 192.0.2.10")
+            @support.log_operation("poll")
+            async def good(self):return {"private":"do not export"}
+        c=C()
+        with self.assertRaises(ConnectionRefusedError):await c.fail("PRIVATE")
+        await c.good()
+        events=support.history(h,a)
+        self.assertEqual([e["reason"] for e in events],["refused","success"])
+        for secret in ("PRIVATE","credentials","192.0.2.10","do not export"):self.assertNotIn(secret,str(events))
+
+class LeaseActivity(unittest.TestCase):
+    def test_lease_only_models_no_false_online_count(self):
+        raw={"connected_clients":[{"hostname":"Example","online":None}],"client_list_status":"available"}
+        for model in ("kaon_cg3000","kaon_cg3006"):
+            snap=data.client_snapshot(raw,model,{"status":"fresh"})
+            self.assertEqual(snap["status"],"available");self.assertIsNone(snap["online_count"])
+            self.assertIsNone(snap["rows"][0]["online"])

@@ -42,6 +42,7 @@ TOKEN1="1"*64
 TOKEN2="2"*64
 
 PAGES={
+ "/modals/ipv6devices-modal.lp":"",
  "/modals/system-info-modal.lp":SYSTEM,"/modals/gpon-info-modal.lp":GPON,
  "/modals/internet-modal.lp":INTERNET,"/modals/ethernet-modal.lp":LAN,
  "/modals/wireless-modal.lp?radio=radio_2G&iface=wl0":WIFI,
@@ -165,3 +166,24 @@ class TestOnt(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main(verbosity=2)
+
+
+class NativeClients(unittest.TestCase):
+    def table(self, rows):
+        heads=("Status","Hostname","IPv4","MAC Address","Interface","Connected Time","Expires In","IPv6","IPv6 Link Local Addr","Priority","Priority")
+        return "<table><tr>"+"".join("<th>"+h+"</th>" for h in heads)+"</tr>"+"".join("<tr>"+"".join('<td data-title="'+head+'">'+str(val)+"</td>" for head,val in zip(heads,row))+"</tr>" for row in rows)+"</table>"
+    def test_native_client_rows(self):
+        row=['<span class="simple-desc"><div class="light green"></div></span>','Example-PC','192.0.2.10','02:00:00:00:00:01','Ethernet Port1','1 minute 46 seconds','23 hours 58 minutes 11 seconds','2001:db8::1','fe80::1','','']
+        other=['<div class="light orange"></div>','Example-WiFi','192.0.2.11','02:00:00:00:00:02','WiFi','','','','','','']
+        a,b=parser.parse_clients(self.table([row,other]))
+        self.assertEqual(a["connected_seconds"],106)
+        self.assertEqual(a["expires_seconds"],86291)
+        self.assertEqual(a["interface"],"Ethernet Port1")
+        self.assertEqual(a["ipv6"],"2001:db8::1")
+        self.assertEqual(a["ipv6_link_local"],"fe80::1")
+        self.assertIs(a["online"],True)
+        self.assertIsNone(b["online"])
+        self.assertEqual(parser.parse_clients(self.table([])),[])
+        with self.assertRaises(ValueError):parser.parse_clients(self.table([row,row]))
+        with self.assertRaises(ValueError):parser.parse_clients("<table></table>")
+        with self.assertRaises(ValueError):parser.parse_clients(self.table([row[:-1]]))

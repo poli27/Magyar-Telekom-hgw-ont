@@ -3,11 +3,10 @@
     "step": {
       "user": {
         "title": "Magyar Telekom gateway and ONT",
-        "description": "Enter the modem's local IP address and admin password. The model is detected where supported; otherwise select the exact model from its label.",
-        "data": {
-          "host": "Modem local IPv4 address",
-          "username": "Admin username",
-          "password": "Admin password"
+        "description": "Find the modem's local management interface or enter its IP address manually.",
+        "menu_options": {
+          "search": "Find HGW/ONT",
+          "manual": "Enter IP manually"
         }
       },
       "reauth_confirm": {
@@ -37,7 +36,7 @@
       },
       "choose_model": {
         "title": "Select modem model",
-        "description": "The public local interface did not uniquely identify the model. Select the exact model from its label; no login has been attempted.",
+        "description": "The public local interface did not uniquely identify the model. Select the exact model from its label; no login has been attempted. On failure, find “HGW support code=” under HA System → Logs and copy that line to the developer.",
         "data": {
           "modem_model": "Modem model (automatic)"
         }
@@ -48,26 +47,66 @@
         "data": {
           "isolated": "For KAON CG3000/3006, I confirm this IP is the intended modem, not another router."
         }
+      },
+      "manual": {
+        "title": "Magyar Telekom gateway and ONT",
+        "description": "Enter the modem's local IP address and admin password. The model is detected where supported; otherwise select the exact model from its label. On failure, find “HGW support code=” under HA System → Logs and copy that line to the developer.",
+        "data": {
+          "host": "Modem local IPv4 address",
+          "username": "Admin username",
+          "password": "Admin password"
+        }
+      },
+      "discovery_empty": {
+        "title": "No reachable HGW/ONT found",
+        "description": "Search checks only the local gateway and known management IPs for supported modems. In PPPoE/bridge mode the modem may not be reachable from HA. Enter the modem's IP manually or try again.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Search again"
+        }
+      },
+      "discovery_results": {
+        "title": "Found HGW/ONT devices",
+        "description": "{count} possible modem interfaces responded. Select your device. Exact model and device identity are verified after login.",
+        "data": {
+          "discovery_host": "Modem management interface"
+        }
+      },
+      "discovery_credentials": {
+        "title": "Log in to discovered modem",
+        "description": "{model} · {host}. Enter its own admin password. The selected interface is rechecked before login. On failure, find “HGW support code=” under HA System → Logs and copy that line to the developer.",
+        "data": {
+          "username": "Admin username",
+          "password": "Admin password"
+        }
       }
     },
     "error": {
-      "cannot_connect": "Could not reach or verify the modem.",
-      "invalid_auth": "Invalid administrator credentials.",
-      "wrong_model": "The modem does not match the detected or selected model.",
-      "wrong_device": "This is not the originally configured device.",
-      "certificate_changed": "The certificate or native interface identity has changed; reconfigure.",
+      "cannot_connect": "Could not reach or verify the modem. (HGW-104/111).",
+      "invalid_auth": "Invalid administrator credentials. (HGW-107).",
+      "wrong_model": "The modem does not match the detected or selected model. (HGW-108).",
+      "wrong_device": "This is not the originally configured device. (HGW-109).",
+      "certificate_changed": "The certificate or native interface identity has changed; reconfigure. (HGW-106).",
       "model_unknown": "Automatic model detection was inconclusive; select the model from its label.",
       "isolation_required": "Confirm the correct modem address and isolated network.",
-      "confirm_required": "Approval required."
+      "confirm_required": "Approval required.",
+      "connection_timeout": "The modem did not respond in time (HGW-101).",
+      "connection_refused": "The modem refused the connection (HGW-102).",
+      "connection_unreachable": "The modem is unreachable on this network (HGW-103).",
+      "tls_error": "The modem TLS connection or certificate could not be verified (HGW-105)."
     },
     "abort": {
       "already_configured": "This modem or IP is already configured. Remove the old entry first.",
-      "cannot_connect": "Could not verify the modem.",
-      "invalid_auth": "Invalid administrator credentials.",
-      "wrong_model": "Different modem model.",
-      "wrong_device": "Different device identity.",
-      "certificate_changed": "Certificate changed.",
-      "unique_id_mismatch": "Different device identity."
+      "cannot_connect": "Could not verify the modem. (HGW-104/111).",
+      "invalid_auth": "Invalid administrator credentials. (HGW-107).",
+      "wrong_model": "Different modem model. (HGW-108).",
+      "wrong_device": "Different device identity. (HGW-109).",
+      "certificate_changed": "Certificate changed. (HGW-106).",
+      "unique_id_mismatch": "Different device identity.",
+      "connection_timeout": "The modem did not respond in time (HGW-101).",
+      "connection_refused": "The modem refused the connection (HGW-102).",
+      "connection_unreachable": "The modem is unreachable on this network (HGW-103).",
+      "tls_error": "The modem TLS connection or certificate could not be verified (HGW-105)."
     }
   },
   "options": {

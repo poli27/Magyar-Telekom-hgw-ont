@@ -176,3 +176,16 @@ class TestNat(unittest.TestCase):
  def test_unknown_dmz_and_duplicate_uid_rejected(self):
   self.assertIsNone(self.nat.parse_xmo([self.dmz,{**self.dmz}]))
   self.assertIsNone(self.nat.parse_xmo([{**self.dmz,"Creator":"USER"}]))
+
+
+class NativeClients(unittest.TestCase):
+ def test_native_host_table_fields(self):
+  row={"Active":True,"HostName":"Example-PC","PhysAddress":"02:00:00:00:00:01","IPAddress":"192.0.2.10","IPv4Addresses":[{"Active":True,"IPAddress":"192.0.2.10"}],"IPv6Addresses":[{"Active":True,"IPAddress":"2001:db8::1"},{"Active":True,"IPAddress":"fe80::1"},{"Active":False,"IPAddress":"2001:db8::2"}],"InterfaceType":"Ethernet","Layer1Interface":"Device/Ethernet/Interfaces/Interface[PHY4]","LeaseTimeRemaining":86269,"ActiveLastChange":"","Options":[{"OptionValue":"DONTDUMP"}]}
+  a=api.parse_clients([row])[0]
+  self.assertEqual(a["interface"],"Ethernet (PHY4)")
+  self.assertEqual(a["ipv4"],"192.0.2.10");self.assertEqual(a["ipv6"],"2001:db8::1");self.assertEqual(a["ipv6_link_local"],"fe80::1")
+  self.assertEqual(a["expires_seconds"],86269);self.assertIs(a["online"],True)
+  self.assertIsNone(a["connected_seconds"]);self.assertNotIn("DONTDUMP",str(a))
+  self.assertEqual(api.parse_clients([]),[])
+  with self.assertRaises(ValueError):api.parse_clients([row,row])
+  with self.assertRaises(ValueError):api.parse_clients(None)

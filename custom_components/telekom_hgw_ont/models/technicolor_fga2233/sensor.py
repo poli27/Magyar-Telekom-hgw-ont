@@ -20,6 +20,7 @@ class Field:
     diagnostic: bool = False
 
 FIELDS = (
+    Field("connected_clients_count", "Igazoltan csatlakozott kliensek", "mdi:devices", diagnostic=True),
     Field("model", "Modell", "mdi:router-wireless", diagnostic=True),
     Field("firmware", "Firmware", "mdi:update", diagnostic=True),
     Field("software_version", "Szoftververzió", "mdi:update", diagnostic=True),

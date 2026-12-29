@@ -47,6 +47,22 @@ class SagemcomConnectionError(SagemcomError):
     """The modem could not be reached."""
 
 
+class SagemcomCertificateError(SagemcomConnectionError):
+    """Pinned local TLS could not be verified."""
+
+
+class SagemcomTimeoutError(SagemcomConnectionError):
+    """Native connection timed out."""
+
+
+class SagemcomRefusedError(SagemcomConnectionError):
+    """Native connection refused."""
+
+
+class SagemcomUnreachableError(SagemcomConnectionError):
+    """Native local peer unreachable."""
+
+
 class Fast3896Client:
     """Minimal XMO client. All public methods are serialised by a lock, because
     the modem keeps one nonce per session and requests must not interleave."""
@@ -121,6 +137,10 @@ class Fast3896Client:
             klass = {
                 "SagemcomAuthError": SagemcomAuthError,
                 "SagemcomConnectionError": SagemcomConnectionError,
+                "SagemcomCertificateError": SagemcomCertificateError,
+                "SagemcomTimeoutError": SagemcomTimeoutError,
+                "SagemcomRefusedError": SagemcomRefusedError,
+                "SagemcomUnreachableError": SagemcomUnreachableError,
             }.get(response["error"], SagemcomError)
             raise klass(response.get("message", "Unknown modem error"))
         return response["result"]
@@ -383,6 +403,22 @@ class Fast3896Client:
                         raw["routed_controls"] = await read_snapshot(self)
                     except SagemcomError:
                         pass
+                # Router mode only: verified native host list, in the same
+                # authenticated worker poll. Never propagate raw host objects.
+                raw["client_list_status"]="unavailable"
+                try:
+                    from network_data import router_mode
+                    if router_mode(raw.get(NETWORK_PATHS["bridge_mode"])):
+                        if __package__:
+                            from .clients import parse_clients
+                        else:
+                            from clients import parse_clients
+                        clients=parse_clients(await self._get_optional("Device/Hosts/Hosts"))
+                        raw["client_list_status"]="available"
+                        raw["connected_clients"]=clients
+                        raw["connected_clients_count"]=sum(row["online"] is True for row in clients)
+                except SagemcomAuthError:raise
+                except (SagemcomError,ValueError):pass
                 raw["event_log"] = None
                 raw["event_log_error"] = None
                 if read_event_log:
@@ -391,7 +427,7 @@ class Fast3896Client:
                     except SagemcomAuthError:
                         raise
                     except SagemcomError as err:
-                        raw["event_log_error"] = str(err)
+                        raw["event_log_error"] = "Modem event log unavailable"
                 return raw
             finally:
                 await self._logout()
