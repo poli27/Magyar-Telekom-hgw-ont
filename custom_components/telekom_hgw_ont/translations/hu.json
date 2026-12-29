@@ -3,10 +3,12 @@
     "step": {
       "user": {
         "title": "Magyar Telekom HGW és ONT",
-        "description": "Keresd meg a modem helyi kezelőfelületét, vagy add meg az IP-címét kézzel.",
+        "description": "Válassz gyors keresést, teljes keresést egy saját helyi alhálózaton, egyetlen cím jelszó nélküli ellenőrzését, vagy kézi IP-megadást.",
         "menu_options": {
-          "search": "HGW/ONT keresése",
-          "manual": "IP-cím kézi megadása"
+          "search": "Gyors HGW/ONT keresés",
+          "manual": "IP-cím kézi megadása",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
         }
       },
       "reauth_confirm": {
@@ -36,7 +38,7 @@
       },
       "choose_model": {
         "title": "Modem típusának kiválasztása",
-        "description": "A nyilvános helyi kezelőfelület nem azonosította megbízhatóan a pontos típust. A modem matricáján szereplő modellt válaszd ki; még nem történt bejelentkezési kísérlet. Hiba esetén a HA Rendszer → Naplók alatt keresd a „HGW support code=” sort; ezt másolhatod a fejlesztőnek.",
+        "description": "A nyilvános helyi kezelőfelület nem azonosította megbízhatóan a pontos típust. A modem matricáján szereplő modellt válaszd ki; még nem történt bejelentkezési kísérlet. Hiba esetén a HA Rendszer → Naplók alatt keresd a „HGW support code=” sort; ezt másolhatod a fejlesztőnek. Ha a kezelőfelület nem válaszolt, ne próbálkozz vaktában: lépj vissza az Elérhetőség ellenőrzése menübe.",
         "data": {
           "modem_model": "Modem típusa (automatikus)"
         }
@@ -50,7 +52,7 @@
       },
       "manual": {
         "title": "Magyar Telekom HGW és ONT",
-        "description": "Add meg a modem helyi IP-címét és admin jelszavát. A pontos típust automatikusan felismerjük, ha a helyi kezelőfelület azonosítja. Ha nem, válaszd ki a matricáról. Hiba esetén a HA Rendszer → Naplók alatt keresd a „HGW support code=” sort; ezt másolhatod a fejlesztőnek.",
+        "description": "Add meg a modem helyi IP-címét és admin jelszavát. A pontos típust automatikusan felismerjük, ha a helyi kezelőfelület azonosítja. Ha nem, válaszd ki a matricáról. Hiba esetén a HA Rendszer → Naplók alatt keresd a „HGW support code=” sort; ezt másolhatod a fejlesztőnek. Ha a modem nem elérhető, lépj vissza az Elérhetőség ellenőrzése pontra. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
         "data": {
           "host": "Modem helyi IPv4-címe",
           "username": "Admin felhasználónév",
@@ -59,10 +61,12 @@
       },
       "discovery_empty": {
         "title": "Nem találtunk elérhető HGW/ONT-t",
-        "description": "A keresés csak a helyi átjárót és a támogatott modemek ismert kezelőfelületi IP-címeit ellenőrzi. PPPoE/bridge módban a modem külön IP-címe esetleg nem érhető el a HA gépéről. Add meg a modem IP-címét kézzel, vagy próbáld újra.",
+        "description": "A gyors keresés az ismert modemcímeket ellenőrzi. Nem bizonyítja, hogy nincs modem a hálózaton. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
         "menu_options": {
-          "manual": "IP-cím kézi megadása",
-          "search": "Keresés újra"
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
         }
       },
       "discovery_results": {
@@ -79,10 +83,203 @@
           "username": "Admin felhasználónév",
           "password": "Admin jelszó"
         }
+      },
+      "customer_contact": {
+        "title": "Opcionális Telekom kapcsolattartási adatok",
+        "description": "A modemhez sikerült csatlakozni. Ezt a lépést nyugodtan átugorhatod: hagyd az engedélyező kapcsolót kikapcsolva. Csak a helyi Home Assistant tárolóban mentünk, a HA mentései tartalmazhatják ezeket az adatokat. Kizárólag későbbi, általad jóváhagyott hibabejelentés előnézetéhez használhatók, nem kerülnek automatikusan elküldésre vagy fejlesztői diagnosztikába.",
+        "data": {
+          "save_customer_contact": "Helyi mentés engedélyezése",
+          "mt_id": "MT ügyfél-azonosító",
+          "name": "Név",
+          "address": "Telepítési cím",
+          "phone": "Visszahívási telefonszám (opcionális)",
+          "email": "E-mail (opcionális)"
+        }
+      },
+      "full_search": {
+        "title": "Teljes hálózati keresés – jóváhagyás",
+        "description": "Csak a Home Assistant engedélyezett, közvetlenül elérhető privát IPv4 alhálózatai választhatók. /24-nél nagyobb hálózatból kizárólag a HA saját IP-címét tartalmazó /24 részt ellenőrizzük (legfeljebb 254 cím), egyszer, legfeljebb 60 másodpercig. Kizárólag a 443/80-as kezelőfelületi portokat és ismert nyilvános modemoldalakat vizsgáljuk, jelszót nem küldünk. Csak saját vagy engedéllyel használható hálózaton indítsd. Nincs internetes keresés vagy beállításmódosítás.",
+        "data": {
+          "subnet": "Helyi alhálózat",
+          "confirm_scan": "Engedélyezem az egyszeri keresést ezen a saját helyi hálózaton"
+        }
+      },
+      "full_search_unavailable": {
+        "title": "Teljes keresés most nem elérhető",
+        "description": "Nem található megfelelő engedélyezett helyi alhálózat, megváltozott a hálózat, vagy más keresés van folyamatban. Nem ellenőrzünk ismeretlen vagy külső hálózatot. Használd a kézi IP-megadást vagy próbáld később.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "full_empty": {
+        "title": "Nem találtunk támogatott modemet",
+        "description": "Ellenőrizve: {checked}/{total} cím. A modem másik alhálózaton lehet, vagy a HA nem éri el (például optikai PPPoE passthrough vagy kábel bridge módban). Próbáld a kézi IP-megadást. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "full_empty_timeout": {
+        "title": "A keresési idő lejárt",
+        "description": "A 60 másodperces határig {checked}/{total} címet ellenőriztünk, támogatott modem nem válaszolt. Ez nem bizonyítja, hogy nincs modem. Próbáld a gyors keresést vagy kézi IP-t. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "full_results": {
+        "title": "Talált HGW/ONT eszközök",
+        "description": "{checked}/{total} címet ellenőriztünk, {count} lehetséges modem válaszolt. Válassz eszközt; a pontos modell és azonosítás a külön bejelentkezéskor történik.",
+        "data": {
+          "discovery_host": "Modem kezelőfelülete"
+        }
+      },
+      "full_partial_results": {
+        "title": "Részleges keresési eredmény",
+        "description": "Az időkorlát lejárt; {checked}/{total} címet ellenőriztünk, {count} lehetséges modem válaszolt. Válassz eszközt; a pontos modell és azonosítás a külön bejelentkezéskor történik.",
+        "data": {
+          "discovery_host": "Modem kezelőfelülete"
+        }
+      },
+      "reachability": {
+        "title": "Elérhetőség ellenőrzése – jelszó nélkül",
+        "description": "Adj meg egy saját vagy engedéllyel elérhető privát IPv4 kezelőcímet (modelltől függően pl. 192.168.1.1, 192.168.1.254, 192.168.100.1). Csak a 80/443-as port ismert nyilvános HTTP/HTTPS modemoldalait ellenőrizzük egyszer, legfeljebb 12 másodpercig. Nincs jelszó, DNS, más port vagy beállításmódosítás. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "data": {
+          "host": "Modem privát IPv4 kezelőcíme",
+          "confirm_probe": "Engedélyezem ennek az egy helyi címnek a jelszó nélküli ellenőrzését"
+        }
+      },
+      "reachability_found": {
+        "title": "Modem kezelőfelülete válaszolt",
+        "description": "{host}: előzetes nyilvános modellazonosítás: {model}. A pontos modellt és eszközazonosságot csak külön bejelentkezéssel ellenőrizzük. Ha még nincs hozzáadva, folytathatod a csatlakozást; most nem adtunk meg jelszót.",
+        "menu_options": {
+          "reachability_continue": "Tovább a modem csatlakoztatásához",
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "reachability_responded": {
+        "title": "HTTP/HTTPS válasz érkezett, de nem sikerült modemet azonosítani",
+        "description": "{host}: a kezelőporton érkezett HTTP/HTTPS válasz, de nem ismertük fel támogatott modellként. Lehet másik eszköz vagy eltérő firmware. Nem jelentkeztünk be. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "reachability_timeout": {
+        "title": "A kezelőfelület nem válaszolt időben",
+        "description": "{host}: a korlátozott lekérdezés időtúllépést jelzett ({code}). Nem bizonyítja, hogy az eszköz nem létezik. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "reachability_refused": {
+        "title": "A kezelőkapcsolatot a cél elutasította",
+        "description": "{host}: a kapcsolat elutasítást jelzett ({code}). A kezelőport nem feltétlenül elérhető. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "reachability_unreachable": {
+        "title": "A kezelőcím nem elérhető a HA felől",
+        "description": "{host}: hálózati/címelérési hiba ({code}). Ellenőrizd a fizikai WAN kezelőhálózatát és az útvonalat. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "reachability_connection": {
+        "title": "A kezelőkapcsolat sikertelen",
+        "description": "{host}: különböző vagy nem egyértelmű kapcsolati hibák ({code}); a pontos okot nem tudtuk megerősíteni. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "reachability_tls": {
+        "title": "HTTPS/TLS ellenőrzési hiba",
+        "description": "{host}: a HTTPS kapcsolat ellenőrzése nem sikerült ({code}); ne küldj jelszót. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "reachability_certificate_changed": {
+        "title": "A TLS tanúsítvány megváltozott",
+        "description": "{host}: az ellenőrzés során változott az azonosság ({code}); ne küldj jelszót. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "reachability_conflict": {
+        "title": "Nem egyértelmű modemazonosság",
+        "description": "{host}: ütköző nyilvános modelljelzés ({code}); nem jelentkeztünk be. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "reachability_invalid": {
+        "title": "Érvénytelen kezelőcím",
+        "description": "Csak egy RFC1918 privát IPv4 cím ellenőrizhető ({code}). Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "reachability_busy": {
+        "title": "Másik címellenőrzés folyamatban",
+        "description": "Most egy másik ellenőrzés fut ({code}); próbáld később. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
+      },
+      "reachability_unknown": {
+        "title": "A kezelőfelület ellenőrzése nem egyértelmű",
+        "description": "{host}: nem kaptunk egyértelmű, ellenőrizhető választ ({code}). Nem jelentkeztünk be. Optikai ONT PPPoE passthrough vagy koaxiális HGW bridge mód esetén a saját router fizikai WAN portjára külön privát kezelőcímet, célzott útvonalat/visszautat vagy forrás-NAT-ot kellhet beállítani. Az ONT/modem és a belső LAN alhálózata különbözzön. Ellenőrizd az elérhetőséget a HA felől; ne nyiss kezelőportot az internetre. Részletek a README útmutatóban.",
+        "menu_options": {
+          "manual": "Kézi IP-megadás",
+          "search": "Gyors keresés",
+          "full_search": "Teljes hálózati keresés",
+          "reachability": "Elérhetőség ellenőrzése"
+        }
       }
     },
     "error": {
-      "cannot_connect": "A modem nem érhető el vagy az azonosító nem ellenőrizhető. (HGW-104/111).",
+      "cannot_connect": "A modem nem érhető el vagy az azonosító nem ellenőrizhető. (HGW-104/111). Próbáld az Elérhetőség ellenőrzése menüt a modem tényleges kezelőcímével; optikai PPPoE passthrough/koaxiális bridge esetén ellenőrizd a saját router külön fizikai WAN kezelőhálózatát.",
       "invalid_auth": "Érvénytelen admin hozzáférés. (HGW-107).",
       "wrong_model": "A modem típusa nem egyezik az azonosított vagy kiválasztott típussal. (HGW-108).",
       "wrong_device": "Ez eltér az eredetileg azonosított készüléktől. (HGW-109).",
@@ -90,23 +287,30 @@
       "model_unknown": "A pontos modellt nem sikerült automatikusan felismerni. Válaszd ki a matricán szereplő típust.",
       "isolation_required": "Ellenőrizd a modem címét és az izolált hálózatot.",
       "confirm_required": "Jóváhagyás szükséges.",
-      "connection_timeout": "A modem nem válaszolt időben (HGW-101).",
-      "connection_refused": "A modem elutasította a kapcsolatot (HGW-102).",
-      "connection_unreachable": "A modem nem érhető el ezen a hálózaton (HGW-103).",
-      "tls_error": "A modem TLS-kapcsolata vagy tanúsítványa nem ellenőrizhető (HGW-105)."
+      "connection_timeout": "A modem nem válaszolt időben (HGW-101). Próbáld az Elérhetőség ellenőrzése menüt a modem tényleges kezelőcímével; optikai PPPoE passthrough/koaxiális bridge esetén ellenőrizd a saját router külön fizikai WAN kezelőhálózatát.",
+      "connection_refused": "A modem elutasította a kapcsolatot (HGW-102). Próbáld az Elérhetőség ellenőrzése menüt a modem tényleges kezelőcímével; optikai PPPoE passthrough/koaxiális bridge esetén ellenőrizd a saját router külön fizikai WAN kezelőhálózatát.",
+      "connection_unreachable": "A modem nem érhető el ezen a hálózaton (HGW-103). Próbáld az Elérhetőség ellenőrzése menüt a modem tényleges kezelőcímével; optikai PPPoE passthrough/koaxiális bridge esetén ellenőrizd a saját router külön fizikai WAN kezelőhálózatát.",
+      "tls_error": "A modem TLS-kapcsolata vagy tanúsítványa nem ellenőrizhető (HGW-105). Próbáld az Elérhetőség ellenőrzése menüt; ne kapcsold ki a tanúsítvány-ellenőrzést.",
+      "invalid_customer_contact": "Érvénytelen kapcsolattartási adat. Ellenőrizd a mezőket, vagy hagyd ki a mentést.",
+      "customer_storage_failed": "A helyi mentés nem sikerült. Próbáld újra vagy hagyd ki ezt a lépést.",
+      "full_subnet_invalid": "A kiválasztott alhálózat nem engedélyezett vagy már nem érhető el.",
+      "private_address_required": "Egyetlen privát IPv4 kezelőcímet adj meg; URL, hálózat, port és nyilvános IP nem engedélyezett."
     },
     "abort": {
       "already_configured": "Ez a modem vagy IP-cím már szerepel egy integrációban. Előbb távolítsd el a régi integráció bejegyzését.",
-      "cannot_connect": "Nem sikerült a modem ellenőrzése. (HGW-104/111).",
+      "cannot_connect": "Nem sikerült a modem ellenőrzése. (HGW-104/111). Próbáld az Elérhetőség ellenőrzése menüt a modem tényleges kezelőcímével; optikai PPPoE passthrough/koaxiális bridge esetén ellenőrizd a saját router külön fizikai WAN kezelőhálózatát.",
       "invalid_auth": "Érvénytelen admin hozzáférés. (HGW-107).",
       "wrong_model": "Eltérő modemmodell. (HGW-108).",
       "wrong_device": "Eltérő eszközazonosító. (HGW-109).",
       "certificate_changed": "Tanúsítvány megváltozott. (HGW-106).",
       "unique_id_mismatch": "Eltérő eszközazonosító.",
-      "connection_timeout": "A modem nem válaszolt időben (HGW-101).",
-      "connection_refused": "A modem elutasította a kapcsolatot (HGW-102).",
-      "connection_unreachable": "A modem nem érhető el ezen a hálózaton (HGW-103).",
-      "tls_error": "A modem TLS-kapcsolata vagy tanúsítványa nem ellenőrizhető (HGW-105)."
+      "connection_timeout": "A modem nem válaszolt időben (HGW-101). Próbáld az Elérhetőség ellenőrzése menüt a modem tényleges kezelőcímével; optikai PPPoE passthrough/koaxiális bridge esetén ellenőrizd a saját router külön fizikai WAN kezelőhálózatát.",
+      "connection_refused": "A modem elutasította a kapcsolatot (HGW-102). Próbáld az Elérhetőség ellenőrzése menüt a modem tényleges kezelőcímével; optikai PPPoE passthrough/koaxiális bridge esetén ellenőrizd a saját router külön fizikai WAN kezelőhálózatát.",
+      "connection_unreachable": "A modem nem érhető el ezen a hálózaton (HGW-103). Próbáld az Elérhetőség ellenőrzése menüt a modem tényleges kezelőcímével; optikai PPPoE passthrough/koaxiális bridge esetén ellenőrizd a saját router külön fizikai WAN kezelőhálózatát.",
+      "tls_error": "A modem TLS-kapcsolata vagy tanúsítványa nem ellenőrizhető (HGW-105). Próbáld az Elérhetőség ellenőrzése menüt; ne kapcsold ki a tanúsítvány-ellenőrzést."
+    },
+    "progress": {
+      "full_scanning": "Helyi modemkeresés folyamatban, legfeljebb 60 másodpercig…"
     }
   },
   "options": {
@@ -1393,7 +1597,7 @@
       "sagemcom_fast5655v2__dmz_invalid": "Érvénytelen célcím. Csak a helyi alhálózat másik privát IPv4-eszköze engedélyezett."
     },
     "abort": {
-      "sagemcom_fast3896__wifi_router_only": "A Wi-Fi beállításai csak ellenőrzött router módban érhetők el. Bridge módban nem történik módosítás.",
+      "sagemcom_fast3896__wifi_router_only": "A Wi-Fi beállításai csak egyértelműen igazolt router módban érhetők el. Aktív bridge vagy ismeretlen üzemmód esetén nem történik módosítás.",
       "sagemcom_fast3896__wifi_ssid_applied": "A modem visszaigazolta az új hálózatnevet.",
       "sagemcom_fast3896__wifi_password_acknowledged": "A modem elfogadta a jelszó módosítási parancsot. Az új jelszóval ellenőrizd a csatlakozást.",
       "sagemcom_fast3896__wifi_uncertain": "A módosítás eredménye nem igazolható. Ellenőrizd a modem kezelőfelületét vagy az új Wi-Fi adatokat, ne ismételd automatikusan.",

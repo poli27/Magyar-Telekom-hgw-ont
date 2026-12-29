@@ -277,6 +277,26 @@ class Fast3896Client:
         except SagemcomError:
             return None
 
+    async def _get_verified_optional(self,xpath):
+        """Mode/radio evidence requires an exact positively acknowledged XMO read."""
+        try:
+            acts=await self._post([{"id":0,"method":"getValue","xpath":xpath,"options":{}}])
+        except SagemcomAuthError:
+            raise
+        except SagemcomError:
+            return None
+        try:
+            if len(acts)!=1 or str(acts[0]["id"])!="0" or acts[0]["error"]["description"]!="XMO_NO_ERR":
+                return None
+            return acts[0]["callbacks"][0]["parameters"].get("value")
+        except (KeyError,IndexError,TypeError,AttributeError):
+            return None
+
+    async def _read_network_mode(self):
+        from network_data import NETWORK_PATHS
+        return (await self._get_verified_optional(NETWORK_PATHS["bridge_mode"]),
+                await self._get_verified_optional(NETWORK_PATHS["bridge_profile"]))
+
     async def _rpc(self, xpath: str, method: str, parameters: dict | None = None) -> dict:
         acts = await self._post(
             [{"id": 0, "method": method, "xpath": xpath, "parameters": parameters or {}}]
@@ -369,13 +389,20 @@ class Fast3896Client:
                 # Standard TR-181 power telemetry is optional and may be absent.
                 raw["power_status"] = await self._get_optional("Device/DeviceInfo/PowerStatus")
                 raw["temperature_status"] = await self._get_optional("Device/DeviceInfo/TemperatureStatus")
-                from network_data import NETWORK_PATHS
+                from network_data import NETWORK_PATHS, MODE_STATUS_KEYS, router_mode
+                # New mode/status leaves remain separate optional calls; an
+                # unsupported firmware field must not abort the DOCSIS poll.
+                legacy,profile=await self._read_network_mode()
+                raw[NETWORK_PATHS["bridge_mode"]]=legacy
+                raw[NETWORK_PATHS["bridge_profile"]]=profile
+                for field in ("wifi24_status","wifi5_status"):
+                    raw[NETWORK_PATHS[field]]=await self._get_verified_optional(NETWORK_PATHS[field])
                 try:
                     for group in ("cm", "wan", "wifi"):
                         paths = [path for key, path in NETWORK_PATHS.items()
-                                 if (group == "cm" and not key.startswith(("wan_", "wifi")))
+                                 if key not in MODE_STATUS_KEYS and ((group == "cm" and not key.startswith(("wan_", "wifi")))
                                  or (group == "wan" and key.startswith("wan_"))
-                                 or (group == "wifi" and key.startswith("wifi"))]
+                                 or (group == "wifi" and key.startswith("wifi")))]
                         try:
                             raw.update(await self._get_values(paths))
                         except SagemcomError:
@@ -392,7 +419,7 @@ class Fast3896Client:
                     else:
                         from nat_data import read_nat_snapshot
                     raw["nat"] = await read_nat_snapshot(
-                        self._get_optional, raw.get(NETWORK_PATHS["bridge_mode"]))
+                        self._get_optional, legacy, profile)
                 except SagemcomError:
                     pass
                 # Additional routed-only controls; preserve existing bridge polling.
@@ -407,8 +434,7 @@ class Fast3896Client:
                 # authenticated worker poll. Never propagate raw host objects.
                 raw["client_list_status"]="unavailable"
                 try:
-                    from network_data import router_mode
-                    if router_mode(raw.get(NETWORK_PATHS["bridge_mode"])):
+                    if router_mode(legacy,profile):
                         if __package__:
                             from .clients import parse_clients
                         else:
@@ -505,7 +531,7 @@ class Fast3896Client:
         async with self._lock:
             try:
                 await self._login()
-                if not router_mode(await self._get_optional(NETWORK_PATHS["bridge_mode"])):
+                if not router_mode(*(await self._read_network_mode())):
                     return {"router": False}
                 caps = {"router": True}
                 for band in ("wifi24", "wifi5"):
@@ -546,7 +572,7 @@ class Fast3896Client:
             submitted = False
             try:
                 await self._login()
-                if not router_mode(await self._get_optional(NETWORK_PATHS["bridge_mode"])):
+                if not router_mode(*(await self._read_network_mode())):
                     return "bridge_mode"
                 if field == "security":
                     path = NETWORK_PATHS[band + "_security"]
@@ -593,7 +619,6 @@ class Fast3896Client:
                 return "uncertain"
         ssid_path = NETWORK_PATHS[band + "_ssid"]
         security_path = NETWORK_PATHS[band + "_security"]
-        mode_path = NETWORK_PATHS["bridge_mode"]
         radio_path = NETWORK_PATHS[band + "_enable"]
         password_path = security_path.rsplit("/", 1)[0] + "/KeyPassphrase"
         async with self._lock:
@@ -602,9 +627,9 @@ class Fast3896Client:
             except Exception:
                 return "not_connected"
             try:
-                raw = await self._get_values([mode_path, radio_path, ssid_path, security_path])
-                if not router_mode(raw.get(mode_path)):
+                if not router_mode(*(await self._read_network_mode())):
                     return "bridge_mode"
+                raw = await self._get_values([radio_path, ssid_path, security_path])
                 if as_bool(raw.get(radio_path)) is None or not isinstance(raw.get(ssid_path), str) or not raw.get(ssid_path):
                     return "unavailable"
                 if field == "password" and str(raw.get(security_path, "")).upper().replace("-", "_") not in ("WPA2_PERSONAL", "WPA_WPA2_PERSONAL"):
@@ -650,11 +675,10 @@ class Fast3896Client:
         async with self._lock:
             await self._login()
             try:
-                mode_path = NETWORK_PATHS["bridge_mode"]
                 radio_path = NETWORK_PATHS[band]
-                raw = await self._get_values([mode_path, radio_path])
-                if not router_mode(raw.get(mode_path)):
+                if not router_mode(*(await self._read_network_mode())):
                     raise SagemcomError("Wi-Fi changes are allowed only in verified router mode")
+                raw = await self._get_values([radio_path])
                 state = as_bool(raw.get(radio_path))
                 if state is None:
                     raise SagemcomError("Radio state is unavailable")

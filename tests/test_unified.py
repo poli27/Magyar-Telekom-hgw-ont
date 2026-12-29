@@ -22,6 +22,9 @@ class Flow:
     def __init_subclass__(cls,**kwargs):super().__init_subclass__()
     def async_show_form(self,**kwargs):return {"type":"form",**kwargs}
     def async_show_menu(self,**kwargs):return {"type":"menu",**kwargs}
+    def async_show_progress(self,**kwargs):return {"type":"progress",**kwargs}
+    def async_show_progress_done(self,**kwargs):return {"type":"progress_done",**kwargs}
+    def async_update_progress(self,progress):self.progress=progress
     def async_abort(self,**kwargs):return {"type":"abort",**kwargs}
     def async_create_entry(self,**kwargs):return {"type":"create",**kwargs}
     async def async_set_unique_id(self,v):self.unique_id=v
@@ -72,7 +75,7 @@ def entry(model="kaon_pg2380g",identifier="synthetic001",host=HOST,domain=reg.DO
 def new_flow(entries=()):
     f=cfg.TelekomConfigFlow()
     async def executor(fn,*args):return fn(*args)
-    f.hass=types.SimpleNamespace(config_entries=Entries(entries),async_add_executor_job=executor)
+    f.hass=types.SimpleNamespace(config_entries=Entries(entries),async_add_executor_job=executor,async_create_task=asyncio.create_task,data={})
     return f
 
 class ProbeTests(unittest.TestCase):
@@ -120,7 +123,7 @@ class FlowTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(model=model):
                 f=new_flow()
                 menu=await f.async_step_user()
-                self.assertEqual(menu["menu_options"],["search","manual"])
+                self.assertEqual(menu["menu_options"],["search","full_search","reachability","manual"])
                 first=await f.async_step_manual()
                 self.assertEqual({k.key for k in first["data_schema"].schema},{"host","username","password"})
                 binder=AsyncMock(return_value=auth.Binding(model,"synthetic001",{"identity":PIN} if model in reg.HTTP else {"fingerprint":PIN}))
@@ -131,7 +134,7 @@ class FlowTests(unittest.IsolatedAsyncioTestCase):
                         no=await f.async_step_isolated_modem({"isolated":False})
                         self.assertEqual(no["errors"]["base"],"isolation_required");binder.assert_not_awaited()
                         r=await f.async_step_isolated_modem({"isolated":True})
-                    self.assertEqual(r["type"],"create")
+                    self.assertEqual(r["step_id"],"customer_contact");r=await f.async_step_customer_contact({"save_customer_contact":False});self.assertEqual(r["type"],"create")
                     self.assertEqual(r["data"]["modem_model"],model)
                     self.assertEqual(r["data"]["host"],HOST)
                     binder.assert_awaited_once()
@@ -142,12 +145,12 @@ class FlowTests(unittest.IsolatedAsyncioTestCase):
             r=await f.async_step_user(INPUT)
             self.assertEqual(r["step_id"],"choose_model");binder.assert_not_awaited()
             r=await f.async_step_choose_model({"modem_model":"kaon_pg2380g"})
-            self.assertEqual(r["type"],"create");binder.assert_awaited_once()
+            self.assertEqual(r["step_id"],"customer_contact");r=await f.async_step_customer_contact({"save_customer_contact":False});self.assertEqual(r["type"],"create");binder.assert_awaited_once()
     async def test_srp_one_family_attempt(self):
         f=new_flow();binder=AsyncMock(return_value=sample("vantiva_fga2235",serial="SYNTHETIC",mac="020000000001"))
         with patch.object(cfg,"probe",return_value=probe.Evidence(frozenset(),True,PIN)),patch.object(cfg,"_validated_trust",AsyncMock(return_value=PIN)),patch.object(cfg,"authenticate",binder):
             r=await f.async_step_user(INPUT)
-        self.assertEqual(r["data"]["modem_model"],"vantiva_fga2235")
+        self.assertEqual(r["step_id"],"customer_contact");r=await f.async_step_customer_contact({"save_customer_contact":False});self.assertEqual(r["data"]["modem_model"],"vantiva_fga2235")
         binder.assert_awaited_once();self.assertEqual(binder.call_args.args[1],"srp")
     async def test_conflict_blocks_authentication(self):
         f=new_flow()
@@ -310,7 +313,7 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         f=new_flow()
         with patch.object(cfg,"discover",AsyncMock()) as search:
             menu=await f.async_step_user()
-            self.assertEqual(menu["menu_options"],["search","manual"])
+            self.assertEqual(menu["menu_options"],["search","full_search","reachability","manual"])
             manual=await f.async_step_manual()
             self.assertEqual(manual["step_id"],"manual")
             search.assert_not_awaited()
@@ -319,7 +322,7 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(cfg,"discover",AsyncMock(return_value={})) as search,patch.object(cfg,"authenticate",AsyncMock()) as bind:
             r=await f.async_step_search()
             self.assertEqual(r["step_id"],"discovery_empty")
-            self.assertEqual(r["menu_options"],["manual","search"])
+            self.assertEqual(r["menu_options"],["manual","search","full_search","reachability"])
             search.assert_awaited_once();bind.assert_not_awaited()
     async def test_multiple_candidates_no_login_until_selected_and_credentials(self):
         f=new_flow()
@@ -337,7 +340,7 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual({k.key for k in r["data_schema"].schema},{"username","password"})
             binder.assert_not_awaited();public.assert_not_called()
             r=await f.async_step_discovery_credentials({"host":"192.168.99.99","username":"admin","password":"DummySecret"})
-            self.assertEqual(r["type"],"create")
+            self.assertEqual(r["step_id"],"customer_contact");r=await f.async_step_customer_contact({"save_customer_contact":False});self.assertEqual(r["type"],"create")
             self.assertEqual(r["data"]["host"],"192.168.1.254")
             self.assertEqual(binder.call_args.args[1:3],("srp","192.168.1.254"))
     async def test_changed_public_identity_and_certificate_never_login(self):
@@ -355,7 +358,7 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
             r=await f.async_step_discovery_credentials(INPUT)
             self.assertEqual(r["step_id"],"isolated_modem");binder.assert_not_awaited()
             r=await f.async_step_isolated_modem({"isolated":True})
-            self.assertEqual(r["type"],"create");binder.assert_awaited_once()
+            self.assertEqual(r["step_id"],"customer_contact");r=await f.async_step_customer_contact({"save_customer_contact":False});self.assertEqual(r["type"],"create");binder.assert_awaited_once()
 
     async def test_timeout_budget_and_cancel_pending_probes(self):
         d=importlib.import_module(pkg+".discovery")
@@ -437,3 +440,350 @@ class InitialSupportTests(unittest.IsolatedAsyncioTestCase):
                 ctor.return_value.connect.side_effect=exc
                 with self.assertRaises(probe.ProbeError) as caught:probe.read_public(HOST,80,"/",probe.monotonic()+1)
             self.assertEqual(caught.exception.support_reason,reason);self.assertNotIn("secret",str(caught.exception))
+
+class CustomerSetupTests(unittest.IsolatedAsyncioTestCase):
+    async def test_optional_save_and_skip(self):
+        for consent in (False,True):
+            f=new_flow()
+            with patch.object(cfg,"probe",return_value=probe.Evidence(frozenset({"kaon_pg2380g"}))),patch.object(cfg,"_validated_trust",AsyncMock(return_value=PIN)),patch.object(cfg,"authenticate",AsyncMock(return_value=sample())) as authmock,patch.object(cfg,"save_contact",AsyncMock()) as store,patch.object(cfg,"dismiss_contact",AsyncMock()) as dismiss:
+                r=await f.async_step_user(INPUT)
+                self.assertEqual(r["step_id"],"customer_contact")
+                store.assert_not_awaited()
+                r=await f.async_step_customer_contact({"save_customer_contact":consent,"mt_id":"EXAMPLE-MT","name":"Example Person"})
+                self.assertEqual(r["type"],"create")
+                self.assertNotIn("Example",str(r));self.assertNotIn("EXAMPLE-MT",str(r))
+                authmock.assert_awaited_once()
+                if consent:
+                    store.assert_awaited_once_with(f.hass,"synthetic001",{"mt_id":"EXAMPLE-MT","name":"Example Person"});dismiss.assert_not_awaited()
+                else:
+                    store.assert_not_awaited();dismiss.assert_awaited_once_with(f.hass,"synthetic001")
+    async def test_invalid_or_failed_storage_can_skip_without_second_auth(self):
+        f=new_flow()
+        with patch.object(cfg,"probe",return_value=probe.Evidence(frozenset({"kaon_pg2380g"}))),patch.object(cfg,"_validated_trust",AsyncMock(return_value=PIN)),patch.object(cfg,"authenticate",AsyncMock(return_value=sample())) as authmock,patch.object(cfg,"save_contact",AsyncMock(side_effect=RuntimeError("PII-SAMPLE"))) as store:
+            await f.async_step_user(INPUT)
+            r=await f.async_step_customer_contact({"save_customer_contact":True,"email":"bad\nheader"})
+            self.assertEqual(r["errors"],{"base":"invalid_customer_contact"});store.assert_not_awaited()
+            r=await f.async_step_customer_contact({"save_customer_contact":True,"name":"PII-SAMPLE"})
+            self.assertEqual(r["errors"],{"base":"customer_storage_failed"});self.assertNotIn("PII-SAMPLE",str(r))
+            r=await f.async_step_customer_contact({"save_customer_contact":False})
+            self.assertEqual(r["type"],"create");authmock.assert_awaited_once()
+
+class FullDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    def _d(self):
+        return importlib.import_module(pkg+".full_discovery")
+
+    def adapt(self, name, addr, prefix, enabled=True):
+        return {"name":name,"enabled":enabled,"ipv4":[{"address":addr,"network_prefix":prefix}]}
+
+    def test_scoped_networks_arbitrary_private_range_and_slice(self):
+        d=self._d()
+        metadata=[self.adapt("eth0","10.0.5.19",16),self.adapt("wlan0","192.168.50.10",24),
+                  self.adapt("vlan","172.16.8.6",29),self.adapt("public","8.8.8.8",24),
+                  self.adapt("disabled","192.168.22.7",24,False),self.adapt("wide","10.0.0.1",1,False),
+                  self.adapt("invalid","192.168.9.4",True),self.adapt("linklocal","169.254.1.1",16),
+                  self.adapt("loop","127.0.0.1",8),self.adapt("p2p","192.168.90.4",31)]
+        networks=d.local_subnets(metadata)
+        self.assertEqual(set(networks),{"10.0.5.0/24","192.168.50.0/24","172.16.8.0/29"})
+        self.assertIn("10.0.0.0/16",networks["10.0.5.0/24"].label)
+        selected,hosts=d.scoped_targets(metadata,"10.0.5.0/24",{"10.0.5.1"})
+        self.assertEqual(selected.source,"10.0.5.19");self.assertEqual(len(hosts),252)
+        self.assertNotIn("10.0.5.19",hosts);self.assertNotIn("10.0.5.1",hosts)
+        self.assertNotIn("10.0.5.0",hosts);self.assertNotIn("10.0.5.255",hosts)
+        self.assertTrue(all(h.startswith("10.0.5.") for h in hosts))
+        for selection in ("10.0.0.0/16","10.0.6.0/24","8.8.8.0/24","192.168.22.0/24","192.168.50.10","192.168.50.0/16",None):
+            self.assertEqual(d.scoped_targets(metadata,selection),(None,()))
+        self.assertEqual(len(d.scoped_targets(metadata,"172.16.8.0/29")[1]),5)
+        self.assertEqual(d.local_subnets([self.adapt("a","10.1.3.5",8),self.adapt("b","10.1.3.6",24)]),{})
+        self.assertEqual(d.local_subnets([self.adapt("a","10.1.3.5",1)]),{})
+        self.assertEqual(d.local_subnets([self.adapt("a","192.168.4.0",24)]),{})
+
+    def test_reachability_source_bound_and_allowed_ports_only(self):
+        d=self._d();from unittest.mock import call
+        with patch.object(d.socket,"socket") as sock:
+            conn=sock.return_value.__enter__.return_value
+            conn.connect.side_effect=[None,ConnectionRefusedError()]
+            self.assertEqual(d._reachable("10.0.5.22","10.0.5.19",d.monotonic()+2),(443,))
+            self.assertEqual(conn.bind.call_args_list,[call(("10.0.5.19",0)),call(("10.0.5.19",0))])
+            self.assertEqual(conn.connect.call_args_list,[call(("10.0.5.22",443)),call(("10.0.5.22",80))])
+            self.assertEqual(d._reachable("8.8.8.8","10.0.5.19",d.monotonic()+2),())
+            self.assertEqual(conn.connect.call_count,2)
+
+    def test_only_exact_positive_native_model_evidence(self):
+        d=self._d()
+        selected=d.local_subnets([self.adapt("e","10.0.5.19",24)])["10.0.5.0/24"]
+        deadline=d.monotonic()+3
+        with patch.object(d,"_reachable",return_value=(443,)) as reachable,patch.object(d,"probe") as native:
+            for reply,expected in [(probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN),True),
+                                   (probe.Evidence(frozenset(),True,PIN),True),
+                                   (probe.Evidence(frozenset({"unknown-device"}),False,PIN),False),
+                                   (probe.Evidence(frozenset({"kaon_pg2380g","kaon_pg2390g"}),False,PIN),False),
+                                   (probe.Evidence(frozenset({"kaon_pg2380g"}),True,PIN),False),
+                                   (probe.Evidence(frozenset(),False,PIN),False)]:
+                native.return_value=reply
+                result=d._check_host("10.0.5.22",selected,deadline)
+                self.assertEqual(result is reply,expected)
+                self.assertEqual(native.call_args.args,("10.0.5.22",))
+                self.assertEqual(set(native.call_args.kwargs),{"source_address","ports","deadline"})
+                self.assertEqual(native.call_args.kwargs["source_address"],"10.0.5.19")
+            reachable.reset_mock();native.reset_mock()
+            for host in ("8.8.8.8","10.0.6.1","10.0.5.0","10.0.5.255","10.0.5.19"):
+                self.assertIsNone(d._check_host(host,selected,deadline))
+            self.assertIsNone(d._check_host("10.0.5.22",selected,d.monotonic()-1))
+            reachable.assert_not_called();native.assert_not_called()
+
+    def test_public_probe_uses_source_binding_and_only_known_paths(self):
+        with patch.object(probe,"HTTPSConnection") as https:
+            conn=https.return_value
+            conn.sock.getpeercert.return_value=b"synthetic"
+            res=conn.getresponse.return_value
+            res.status=200;res.getheader.return_value="identity";res.read1.side_effect=[b"<title>KAON PG2390G</title>",b""]
+            body,_=probe.read_public("10.0.5.22",443,"/",probe.monotonic()+2,source_address="10.0.5.19")
+            self.assertIn(b"PG2390G",body)
+            self.assertEqual(https.call_args.kwargs["source_address"],("10.0.5.19",0))
+            self.assertEqual(conn.request.call_args.args,("GET","/"))
+            self.assertEqual(conn.request.call_args.kwargs["headers"],{"Accept-Encoding":"identity","Connection":"close"})
+            with self.assertRaises(probe.ProbeError):
+                probe.read_public("10.0.5.22",443,"/authenticate",probe.monotonic()+2,source_address="10.0.5.19")
+            with self.assertRaises(probe.ProbeError):
+                probe.read_public("10.0.5.22",443,"/",probe.monotonic()+2,source_address="8.8.8.8")
+            self.assertEqual(conn.request.call_count,1)
+
+    async def test_full_scan_concurrency_exclusion_and_progress(self):
+        d=self._d();h=new_flow().hass;metadata=[self.adapt("e","10.0.5.19",24)]
+        running=0;peak=0;seen=[];progress=[]
+        async def executor(fn,host,selected,deadline):
+            nonlocal running,peak
+            self.assertIs(fn,d._check_host)
+            self.assertEqual(selected.source,"10.0.5.19")
+            seen.append(host);running+=1;peak=max(peak,running)
+            try:
+                await asyncio.sleep(.0001)
+                if host=="10.0.5.22":return probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN)
+                if host=="10.0.5.23":return probe.Evidence(frozenset(),True,PIN)
+                if host=="10.0.5.24":return probe.Evidence(frozenset({"unverified"}),False,PIN)
+                return None
+            finally:running-=1
+        h.async_add_executor_job=executor
+        with patch.object(d,"adapters",AsyncMock(return_value=metadata)):
+            result=await d.full_scan(h,"10.0.5.0/24",{"10.0.5.1"},progress=progress.append)
+        self.assertEqual(result.status,"complete");self.assertEqual(result.total,252);self.assertEqual(result.checked,252)
+        self.assertEqual(list(result.matches),["10.0.5.22","10.0.5.23"])
+        self.assertLessEqual(peak,d.WORKERS);self.assertEqual(len(seen),len(set(seen)))
+        self.assertNotIn("10.0.5.19",seen);self.assertNotIn("10.0.5.1",seen)
+        self.assertEqual(progress[-1],1);self.assertLessEqual(len(progress),22)
+
+    async def test_timeout_partial_and_second_scan_busy(self):
+        d=self._d();h=new_flow().hass;metadata=[self.adapt("e","10.0.5.19",24)]
+        gate=asyncio.Event();seen=[];cancelled=[]
+        async def executor(fn,host,selected,deadline):
+            seen.append(host)
+            if host=="10.0.5.1":return probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN)
+            gate.set()
+            try:await asyncio.sleep(10)
+            finally:cancelled.append(host)
+        h.async_add_executor_job=executor
+        with patch.object(d,"adapters",AsyncMock(return_value=metadata)),patch.object(d,"FULL_SCAN_TIMEOUT",0.05):
+            task=asyncio.create_task(d.full_scan(h,"10.0.5.0/24"))
+            await asyncio.wait_for(gate.wait(),.2)
+            busy=await d.full_scan(h,"10.0.5.0/24")
+            result=await asyncio.wait_for(task,.5)
+        self.assertEqual(busy.status,"busy")
+        self.assertEqual(result.status,"timeout");self.assertEqual(result.checked,1)
+        self.assertEqual(list(result.matches),["10.0.5.1"])
+        self.assertLessEqual(len(seen),d.WORKERS+1)
+        self.assertEqual(len(cancelled),len(seen)-1)
+        self.assertFalse(h.data[d.LOCK_KEY].locked())
+
+    async def test_flow_explicit_selection_progress_and_one_native_login(self):
+        d=self._d();f=new_flow()
+        choices=d.local_subnets([self.adapt("e","10.0.5.19",24)])
+        found={"10.0.5.22":probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN),
+               "10.0.5.23":probe.Evidence(frozenset(),True,PIN)}
+        binder=AsyncMock(return_value=sample("vantiva_fga2235"))
+        with patch.object(cfg,"available_subnets",AsyncMock(return_value=choices)),patch.object(cfg,"full_scan",AsyncMock(return_value=d.ScanResult(found,20,253,"timeout"))) as scan,patch.object(cfg,"probe",return_value=found["10.0.5.23"]) as public,patch.object(cfg,"_validated_trust",AsyncMock(return_value=PIN)),patch.object(cfg,"authenticate",binder):
+            menu=await f.async_step_user();self.assertIn("full_search",menu["menu_options"]);scan.assert_not_awaited()
+            r=await f.async_step_full_search();self.assertEqual(r["step_id"],"full_search")
+            r=await f.async_step_full_search({"subnet":"8.8.8.0/24","confirm_scan":True});self.assertEqual(r["errors"],{"base":"full_subnet_invalid"})
+            r=await f.async_step_full_search({"subnet":"10.0.5.0/24","confirm_scan":False});self.assertEqual(r["errors"],{"base":"confirm_required"})
+            scan.assert_not_awaited();public.assert_not_called();binder.assert_not_awaited()
+            r=await f.async_step_full_search({"subnet":"10.0.5.0/24","confirm_scan":True});self.assertEqual(r["type"],"progress")
+            repeat=await f.async_step_full_scanning();self.assertIs(repeat["progress_task"],r["progress_task"])
+            await r["progress_task"]
+            done=await f.async_step_full_scanning();self.assertEqual(done["next_step_id"],"full_results");scan.assert_awaited_once()
+            results=await f.async_step_full_results();self.assertEqual(results["step_id"],"full_partial_results")
+            self.assertEqual(results["description_placeholders"],{"count":"2","checked":"20","total":"253"})
+            chosen=await f.async_step_full_partial_results({"discovery_host":"10.0.5.23"})
+            self.assertEqual(chosen["step_id"],"discovery_credentials");binder.assert_not_awaited();public.assert_not_called()
+            r=await f.async_step_discovery_credentials(INPUT)
+            self.assertEqual(r["step_id"],"customer_contact")
+            binder.assert_awaited_once();self.assertEqual(binder.call_args.args[1:3],("srp","10.0.5.23"))
+            self.assertEqual(scan.call_args.args[1],"10.0.5.0/24")
+            self.assertEqual(set(scan.call_args.kwargs),{"progress","expected"})
+
+    async def test_no_metadata_or_changed_subnet_never_probes(self):
+        d=self._d();f=new_flow();metadata=[self.adapt("e","10.0.5.19",24)]
+        chosen=d.local_subnets(metadata)["10.0.5.0/24"]
+        with patch.object(d,"adapters",AsyncMock(return_value=[self.adapt("e","10.0.6.19",24)])),patch.object(d,"_check_host") as check:
+            r=await d.full_scan(f.hass,"10.0.5.0/24",expected=chosen)
+            self.assertEqual(r.status,"invalid");check.assert_not_called()
+        with patch.object(cfg,"available_subnets",AsyncMock(return_value={})),patch.object(cfg,"full_scan",AsyncMock()) as scan:
+            r=await f.async_step_full_search();self.assertEqual(r["step_id"],"full_search_unavailable");scan.assert_not_awaited()
+        f._full_selected=chosen;f._discovery_host="10.0.5.22"
+        f._discovered={"10.0.5.22":probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN)}
+        with patch.object(cfg,"available_subnets",AsyncMock(return_value={})),patch.object(cfg,"probe") as public,patch.object(cfg,"authenticate",AsyncMock()) as authmock:
+            r=await f.async_step_discovery_credentials(INPUT)
+            self.assertEqual(r["errors"],{"base":"wrong_model"});public.assert_not_called();authmock.assert_not_awaited()
+
+class ReachabilityTests(unittest.IsolatedAsyncioTestCase):
+    def mod(self):return importlib.import_module(pkg+".reachability")
+    async def test_only_one_explicit_private_address_and_no_secrets(self):
+        r=self.mod();f=new_flow()
+        with patch.object(r,"probe",return_value=probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN,None,True)) as public:
+            for host in ("8.8.8.8","192.168.1.1/24","https://192.168.1.1","192.168.1.1:80","example.invalid","127.0.0.1","169.254.1.1","::1",None):
+                self.assertEqual((await r.check_host(f.hass,host)).status,"invalid")
+            public.assert_not_called()
+            result=await r.check_host(f.hass,"10.0.5.22")
+            self.assertEqual(result.status,"found");self.assertEqual(result.code,"HGW-000")
+            public.assert_called_once_with("10.0.5.22")
+    async def test_native_response_distinguished_and_error_codes_safe(self):
+        r=self.mod();f=new_flow()
+        cases=[
+            (probe.Evidence(frozenset(),False,None,None,True),"responded","HGW-116"),
+            (probe.Evidence(frozenset({"kaon_pg2380g","kaon_pg2390g"}),False,PIN,None,True),"conflict","HGW-108"),
+            (probe.Evidence(frozenset(),False,None,"timeout",False),"timeout","HGW-101"),
+            (probe.Evidence(frozenset(),False,None,"unreachable",False),"unreachable","HGW-103"),
+            (probe.Evidence(frozenset(),False,None,"refused",False),"refused","HGW-102"),
+            (probe.Evidence(frozenset(),False,None,"tls",False),"tls","HGW-105"),
+            (probe.Evidence(frozenset(),False,None,"connection",False),"connection","HGW-104"),
+            (probe.Evidence(frozenset(),False,None,"SECRET 192.0.2.99",False),"unknown","HGW-111"),
+            (probe.Evidence(frozenset({"unverified-name"}),False,PIN,None,True),"unknown","HGW-111"),
+            (probe.Evidence(frozenset({"kaon_pg2380g"}),False,None,None,True),"unknown","HGW-111"),
+            (probe.PinChanged("SECRET 192.0.2.99"),"certificate_changed","HGW-106"),
+            (probe.ProbeError("password=SECRET 192.0.2.99","refused"),"refused","HGW-102"),
+        ]
+        for reply,status,code in cases:
+            with patch.object(r,"probe",side_effect=[reply]):
+                result=await r.check_host(f.hass,"192.168.50.10")
+                self.assertEqual(result.status,status);self.assertEqual(result.code,code)
+                self.assertIsNone(result.evidence)
+                self.assertNotIn("SECRET",repr(result));self.assertNotIn("192.0.2.99",repr(result))
+    def test_actual_probe_records_public_response_not_model_assumption(self):
+        with patch.object(probe,"read_public",return_value=(None,None)) as public:
+            evidence=probe.probe("192.168.50.10")
+            self.assertTrue(evidence.responded);self.assertIsNone(evidence.model);self.assertIsNone(evidence.failure)
+            self.assertEqual(public.call_count,6)
+            self.assertTrue(all(call.args[0]=="192.168.50.10" and call.args[1] in (80,443) for call in public.call_args_list))
+        with patch.object(probe,"read_public",side_effect=probe.ProbeError("SECRET","refused")):
+            evidence=probe.probe("192.168.50.10")
+            self.assertFalse(evidence.responded);self.assertEqual(evidence.failure,"refused")
+    async def test_timeout_and_other_check_busy(self):
+        r=self.mod();h=new_flow().hass;gate=asyncio.Event();cancelled=[]
+        async def executor(fn,host):
+            self.assertIs(fn,r.probe);self.assertEqual(host,"10.0.5.22")
+            gate.set()
+            try:await asyncio.sleep(10)
+            finally:cancelled.append(True)
+        h.async_add_executor_job=executor
+        with patch.object(r,"CHECK_TIMEOUT",.02):
+            task=asyncio.create_task(r.check_host(h,"10.0.5.22"))
+            await asyncio.wait_for(gate.wait(),.2)
+            busy=await r.check_host(h,"10.0.5.23")
+            result=await asyncio.wait_for(task,.5)
+        self.assertEqual(busy.status,"busy");self.assertEqual(result.status,"timeout")
+        self.assertEqual(cancelled,[True]);self.assertFalse(h.data[r.LOCK_KEY].locked())
+    async def test_flow_opt_in_no_auth_until_separate_continue(self):
+        r=self.mod();f=new_flow()
+        e=probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN,None,True)
+        authmock=AsyncMock(return_value=sample())
+        with patch.object(cfg,"check_host",AsyncMock(return_value=r.CheckResult("found",e))) as check,patch.object(cfg,"probe",return_value=e) as public,patch.object(cfg,"_validated_trust",AsyncMock(return_value=PIN)),patch.object(cfg,"authenticate",authmock):
+            menu=await f.async_step_user();self.assertIn("reachability",menu["menu_options"])
+            form=await f.async_step_reachability();self.assertEqual({field.key for field in form["data_schema"].schema},{"host","confirm_probe"});check.assert_not_awaited()
+            for data,error in [({"host":"8.8.8.8","confirm_probe":True},"private_address_required"),({"host":"192.168.50.10","confirm_probe":False},"confirm_required")]:
+                invalid=await f.async_step_reachability(data);self.assertEqual(invalid["errors"]["base"],error)
+            check.assert_not_awaited();public.assert_not_called();authmock.assert_not_awaited()
+            result=await f.async_step_reachability({"host":"192.168.50.10","confirm_probe":True,"password":"SECRET"})
+            self.assertEqual(result["step_id"],"reachability_found")
+            self.assertEqual(result["description_placeholders"]["model"],reg.MODELS["kaon_pg2380g"])
+            self.assertIn("reachability_continue",result["menu_options"])
+            check.assert_awaited_once_with(f.hass,"192.168.50.10")
+            self.assertNotIn("SECRET",str(result));self.assertNotIn(PIN,str(result));public.assert_not_called();authmock.assert_not_awaited()
+            again=await f.async_step_reachability_found();self.assertEqual(again,result);check.assert_awaited_once()
+            form=await f.async_step_reachability_continue();self.assertEqual(form["step_id"],"discovery_credentials")
+            public.assert_not_called();authmock.assert_not_awaited()
+            final=await f.async_step_discovery_credentials(INPUT)
+            self.assertEqual(final["step_id"],"customer_contact")
+            public.assert_called_once_with("192.168.50.10");authmock.assert_awaited_once()
+            self.assertEqual(authmock.call_args.args[2],"192.168.50.10")
+    async def test_negative_status_and_duplicate_no_continue_fallback(self):
+        r=self.mod();f=new_flow()
+        e=probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN,None,True)
+        with patch.object(cfg,"check_host",AsyncMock(return_value=r.CheckResult("responded"))) as check,patch.object(cfg,"authenticate",AsyncMock()) as authmock:
+            await f.async_step_reachability()
+            result=await f.async_step_reachability({"host":"172.16.8.10","confirm_probe":True})
+            self.assertEqual(result["step_id"],"reachability_responded")
+            self.assertEqual(result["menu_options"],["manual","search","full_search","reachability"])
+            self.assertEqual(result["description_placeholders"]["code"],"HGW-116")
+            self.assertEqual((await f.async_step_reachability_continue())["step_id"],"reachability")
+            check.assert_awaited_once();authmock.assert_not_awaited()
+        duplicate=entry(host="192.168.50.10");f=new_flow([duplicate])
+        with patch.object(cfg,"check_host",AsyncMock(return_value=r.CheckResult("found",e))),patch.object(cfg,"authenticate",AsyncMock()) as authmock:
+            await f.async_step_reachability()
+            result=await f.async_step_reachability({"host":"192.168.50.10","confirm_probe":True})
+            self.assertNotIn("reachability_continue",result["menu_options"])
+            denied=await f.async_step_reachability_continue()
+            self.assertEqual(denied["reason"],"already_configured");authmock.assert_not_awaited()
+    def test_translation_routes_and_scope_language(self):
+        import json
+        root=ROOT/"custom_components/telekom_hgw_ont"
+        for path in (root/"strings.json",root/"translations/en.json",root/"translations/hu.json"):
+            d=json.loads(path.read_text())["config"]
+            for status in ("found","responded","timeout","refused","unreachable","connection","tls","certificate_changed","conflict","invalid","busy","unknown"):
+                self.assertIn("reachability_"+status,d["step"])
+                self.assertIn("reachability",d["step"]["reachability_"+status]["menu_options"])
+            self.assertIn("reachability",d["step"]["discovery_empty"]["menu_options"])
+        text=(ROOT/"README.md").read_text()
+        self.assertNotIn("optikai ONT PPPoE/bridge",text)
+        self.assertIn("Optikai ONT PPPoE passthrough",text)
+
+class Fast3896PublicVariants(unittest.TestCase):
+    def test_exact_hash_native_link_cache_variants(self):
+        from hashlib import sha256
+        script=b"synthetic known native FAST3896 frontend bytes"
+        for page_path,src in (("/2.0/gui/","js/config.js?abcdef0123456789"),
+                              ("/2.0/gui/login/","../js/config.js?abcdef0123456789"),
+                              ("/","/2.0/gui/js/config.js?abcdef0123456789"),
+                              ("/2.0/gui/","js/config.js")):
+            canonical="/2.0/gui/js/config.js"+("?abcdef0123456789" if "?" in src else "")
+            body=f'<html><title>Sagemcom</title><script src="{src}"></script></html>'.encode()
+            seen=[]
+            def read(host,port,path,deadline,pin=None):
+                seen.append((port,path,pin))
+                if port==443 and path==page_path:return body,PIN
+                if port==443 and path==canonical:return script,PIN
+                return None,PIN if port==443 else None
+            with patch.object(probe,"read_public",side_effect=read),patch.object(probe,"CABLE_HASH",sha256(script).hexdigest()):
+                result=probe.probe(HOST)
+            self.assertEqual(result.model,"sagemcom_fast3896")
+            self.assertIn((443,canonical,PIN),seen)
+    def test_other_hash_or_untrusted_link_never_identifies_model(self):
+        from hashlib import sha256
+        invalid=("https://evil.invalid/2.0/gui/js/config.js?abcdef0123456789",
+                 "//evil.invalid/2.0/gui/js/config.js?abcdef0123456789",
+                 "/2.0/gui/js/config.js?token=SECRET",
+                 "/2.0/gui/js/config.js?abcdef0123456789/../wrong",
+                 "js/config.js?abcd","/other/config.js?abcdef0123456789")
+        for src in invalid:
+            body=f'<title>Sagemcom</title><script src="{src}"></script>'.encode()
+            seen=[]
+            def read(host,port,path,deadline,pin=None):
+                seen.append(path)
+                return (body,PIN) if port==443 and path=="/2.0/gui/" else (None,PIN if port==443 else None)
+            with patch.object(probe,"read_public",side_effect=read):
+                result=probe.probe(HOST)
+            self.assertIsNone(result.model)
+            self.assertTrue(all(p in probe.PATHS for p in seen))
+        body=b'<title>Sagemcom</title><script src="js/config.js?abcdef0123456789"></script>'
+        def wrong(host,port,path,deadline,pin=None):
+            return (body,PIN) if port==443 and path=="/2.0/gui/" else (b"other model config",PIN) if port==443 and "config.js?" in path else (None,PIN if port==443 else None)
+        with patch.object(probe,"read_public",side_effect=wrong),patch.object(probe,"CABLE_HASH",sha256(b"known").hexdigest()):
+            self.assertIsNone(probe.probe(HOST).model)

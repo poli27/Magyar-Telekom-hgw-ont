@@ -67,7 +67,7 @@ IP_FIELDS=tuple(Field(prefix+"_"+key,label+" "+title,"mdi:ip-network",diagnostic
     for key,title in (("status","állapot"),("ipv4","IPv4-cím"),("ipv6","IPv6-cím"),("ipv6_prefix","IPv6-előtag"),("mask","alhálózati maszk"),("gateway","átjáró"),("dns","DNS")))
 WIFI_FIELDS=tuple(Field(prefix+"_"+key,label+" "+title,"mdi:wifi")
     for prefix,label in (("wifi_24","Wi-Fi 2,4 GHz"),("wifi_5","Wi-Fi 5 GHz"))
-    for key,title in (("ssid","hálózatnév"),("guest_ssid","vendég hálózat neve"),("guest_enabled","vendég hálózat aktív"),("guest_security","vendég titkosítás"),("guest_subnet","vendég alhálózat"),("guest_isolation","vendég elkülönítés"),("guest_status","vendég AP állapot"),("guest_ssid_status","vendég SSID állapot"),("channel","csatorna"),("status","állapot"),("ap_status","AP állapot"),("security","titkosítás"),("standard","szabvány"),("bandwidth","sávszélesség")))
+    for key,title in (("ssid","hálózatnév"),("guest_ssid","vendég hálózat neve"),("guest_enabled","vendég hálózat engedélyezve (beállítás)"),("guest_security","vendég titkosítás"),("guest_subnet","vendég alhálózat"),("guest_isolation","vendég elkülönítés"),("guest_status","vendég AP állapot"),("guest_ssid_status","vendég SSID állapot"),("channel","csatorna"),("status","állapot"),("ap_status","AP állapot"),("security","titkosítás"),("standard","szabvány"),("bandwidth","sávszélesség")))
 INTERFACE_FIELDS=tuple(Field(prefix+"_"+key,label+" "+title,"mdi:lan-connect",unit,diagnostic=True)
     for prefix,label in [("eth"+str(i),"LAN "+str(i)) for i in range(1,5)]+[("hpna","HPNA")] for key,title,unit in (("status","kapcsolat",None),("speed","sebesség","Mbit/s"),("duplex","duplex",None)))
 COUNTERS=tuple(Field(prefix+"_"+side+"_"+unit.lower(), label+" "+direction+" "+title,"mdi:counter",

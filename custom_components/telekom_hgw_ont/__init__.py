@@ -48,3 +48,9 @@ async def async_unload_entry(hass: HomeAssistant,entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant,entry: ConfigEntry) -> None:
     clear(hass,entry)
+    if entry.unique_id:
+        from .fault_report import purge_contact
+        try:
+            await purge_contact(hass,entry.unique_id)
+        except Exception:
+            _LOGGER.warning("Optional customer contact removal failed")

@@ -1,6 +1,8 @@
 """Unified local config flow. Never try credentials against multiple protocols."""
 from __future__ import annotations
 
+import asyncio
+
 import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_USERNAME, CONF_PASSWORD
@@ -11,7 +13,10 @@ from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, Tex
 from .registry import DOMAIN, MODELS, CONF_MODEL, SRP, HTTP, CABLE_KAON, OPTIONS, adapter, entry_model
 from .probe import probe, private_ipv4, first_use_pin, discover_pin, ProbeError, PinChanged
 from .discovery import discover
+from .full_discovery import available_subnets, full_scan, ScanResult
+from .reachability import check_host, CheckResult
 from .support_log import classify, initial_failure, record
+from .fault_report import FIELDS, save_contact, validate_contact, dismiss_contact
 from .auth import authenticate, same_binding, entry_data, http_identity, InvalidAuth, WrongModel, WrongDevice, BindingError
 
 AUTO = "auto"
@@ -76,6 +81,13 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
         self._new_trust=None
         self._discovered={}
         self._discovery_host=None
+        self._full_choices={}
+        self._full_selected=None
+        self._full_task=None
+        self._full_result=None
+        self._reachability_host=None
+        self._reachability_result=None
+        self._reachability_prompted=False
         self._support_stage="input"
         self._support_hint=None
 
@@ -83,21 +95,188 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
         # Discovery never runs automatically on opening the config flow.
         if user_input is not None:
             return await self.async_step_manual(user_input)
-        return self.async_show_menu(step_id="user",menu_options=["search","manual"])
+        return self.async_show_menu(step_id="user",menu_options=["search","full_search","reachability","manual"])
 
     async def async_step_search(self,user_input=None):
+        self._reachability_result=None
         self._discovery_host=None
+        self._full_selected=None
         excluded={e.data.get(CONF_HOST) for e in self.hass.config_entries.async_entries()
                   if e.domain in (DOMAIN,*MODELS) and isinstance(e.data.get(CONF_HOST),str)}
         self._discovered=await discover(self.hass,excluded)
         if not self._discovered:
             initial_failure("discovery","no_match")
-            return self.async_show_menu(step_id="discovery_empty",menu_options=["manual","search"])
+            return self.async_show_menu(step_id="discovery_empty",menu_options=["manual","search","full_search","reachability"])
         return await self.async_step_discovery_results()
+
+    async def async_step_full_search(self,user_input=None):
+        """A separate opt-in step; just opening it reads local adapter metadata."""
+        if self._full_task is not None:
+            return await self.async_step_full_scanning()
+        self._full_result=None
+        self._reachability_result=None
+        self._discovery_host=None
+        self._discovered={}
+        self._full_selected=None
+        errors={}
+        if user_input is not None:
+            selection=user_input.get("subnet")
+            if selection=="manual":return await self.async_step_manual()
+            if selection=="quick":return await self.async_step_search()
+            candidate=self._full_choices.get(selection) if isinstance(selection,str) else None
+            if candidate is None:
+                errors["base"]="full_subnet_invalid"
+            elif user_input.get("confirm_scan") is not True:
+                errors["base"]="confirm_required"
+            elif self._full_task is None:
+                self._full_selected=candidate
+                excluded={e.data.get(CONF_HOST) for e in self.hass.config_entries.async_entries()
+                          if e.domain in (DOMAIN,*MODELS) and isinstance(e.data.get(CONF_HOST),str)}
+                self._full_task=self.hass.async_create_task(
+                    full_scan(self.hass,selection,excluded,progress=self.async_update_progress,expected=candidate))
+                return await self.async_step_full_scanning()
+        self._full_choices=await available_subnets(self.hass)
+        if not self._full_choices:
+            return self.async_show_menu(step_id="full_search_unavailable",menu_options=["manual","search","full_search","reachability"])
+        choices={key:value.label for key,value in self._full_choices.items()}
+        choices.update({"manual":"— Kézi IP / Manual IP —","quick":"— Gyors keresés / Quick search —"})
+        return self.async_show_form(step_id="full_search",data_schema=vol.Schema({
+            vol.Required("subnet",default=next(iter(self._full_choices))):vol.In(choices),
+            vol.Required("confirm_scan",default=False):bool,
+        }),errors=errors)
+
+    async def async_step_full_scanning(self,user_input=None):
+        task=self._full_task
+        if task is None:
+            if self._full_result is not None:
+                return self.async_show_progress_done(next_step_id="full_results")
+            return await self.async_step_full_search()
+        if not task.done():
+            return self.async_show_progress(step_id="full_scanning",progress_action="full_scanning",progress_task=task)
+        try:
+            self._full_result=task.result()
+        except (Exception,asyncio.CancelledError):
+            self._full_result=ScanResult({},status="unavailable")
+        self._full_task=None
+        self._discovered=self._full_result.matches
+        return self.async_show_progress_done(next_step_id="full_results")
+
+    async def async_step_full_results(self,user_input=None):
+        r=self._full_result
+        if r is None:
+            return await self.async_step_full_search()
+        summary={"count":str(len(self._discovered)),"checked":str(r.checked),"total":str(r.total)}
+        if not self._discovered:
+            reason=("full_empty_timeout" if r.status=="timeout" else "full_search_unavailable" if r.status!="complete" else "full_empty")
+            if r.status in ("complete","timeout"):
+                initial_failure("discovery","no_match" if r.status=="complete" else "timeout")
+            return self.async_show_menu(step_id=reason,menu_options=["manual","search","full_search","reachability"],description_placeholders=summary)
+        errors={}
+        if user_input is not None:
+            host=user_input.get("discovery_host")
+            if host=="manual":return await self.async_step_manual()
+            if host=="quick":return await self.async_step_search()
+            if host=="retry":return await self.async_step_full_search()
+            if isinstance(host,str) and host in self._discovered:
+                if _duplicates(self.hass,host):return self.async_abort(reason="already_configured")
+                self._discovery_host=host
+                return await self.async_step_discovery_credentials()
+            errors["base"]="cannot_connect"
+        choices={host:f"{MODELS[evidence.model] if evidence.model in MODELS else 'FGA2233 / FGA2235 (SRP)'} ({host})"
+                 for host,evidence in self._discovered.items()}
+        choices.update({"manual":"— Kézi IP / Manual IP —","quick":"— Gyors keresés / Quick search —","retry":"— Új keresés / Search again —"})
+        return self.async_show_form(step_id="full_partial_results" if r.status=="timeout" else "full_results",
+            data_schema=vol.Schema({vol.Required("discovery_host",default=next(iter(self._discovered))):vol.In(choices)}),
+            description_placeholders=summary,errors=errors)
+
+    async def async_step_full_partial_results(self,user_input=None):
+        return await self.async_step_full_results(user_input)
+
+    async def async_step_full_empty(self,user_input=None):
+        return await self.async_step_full_results(user_input)
+
+    async def async_step_full_empty_timeout(self,user_input=None):
+        return await self.async_step_full_results(user_input)
+
+    async def async_step_full_search_unavailable(self,user_input=None):
+        return self.async_show_menu(step_id="full_search_unavailable",menu_options=["manual","search","full_search","reachability"])
+
+    async def async_step_reachability(self,user_input=None):
+        """One confirmed local host, with no credential fields or auto-search."""
+        if self._full_task is not None:
+            return await self.async_step_full_scanning()
+        self._discovery_host=None
+        self._discovered={}
+        self._full_selected=None
+        self._reachability_result=None
+        errors={}
+        defaults=self._reachability_host or "192.168.1.1"
+        if user_input is not None and self._reachability_prompted:
+            host=user_input.get(CONF_HOST)
+            if not isinstance(host,str) or not private_ipv4(host.strip()):
+                errors["base"]="private_address_required"
+            elif user_input.get("confirm_probe") is not True:
+                defaults=host.strip()
+                errors["base"]="confirm_required"
+            else:
+                self._reachability_host=host.strip()
+                self._reachability_prompted=False
+                self._reachability_result=await check_host(self.hass,self._reachability_host)
+                result=self._reachability_result
+                if result.status=="found" and result.evidence is not None:
+                    self._discovered={self._reachability_host:result.evidence}
+                elif result.status in ("timeout","refused","unreachable","connection","tls","certificate_changed"):
+                    initial_failure("public_probe",result.status)
+                return await self.async_step_reachability_result()
+        self._reachability_prompted=True
+        return self.async_show_form(step_id="reachability",data_schema=vol.Schema({
+            vol.Required(CONF_HOST,default=defaults):str,
+            vol.Required("confirm_probe",default=False):bool,
+        }),errors=errors)
+
+    async def async_step_reachability_result(self,user_input=None):
+        result=self._reachability_result
+        host=self._reachability_host
+        if result is None or not private_ipv4(host):
+            return await self.async_step_reachability()
+        status=result.status if result.status in ("found","responded","timeout","refused","unreachable",
+                    "connection","tls","certificate_changed","conflict","invalid","busy","unknown") else "unknown"
+        menu=["manual","search","full_search","reachability"]
+        placeholders={"host":host,"code":result.code}
+        if status=="found" and result.evidence is not None:
+            model=result.evidence.model
+            placeholders["model"]=MODELS.get(model,"FGA2233 / FGA2235 (SRP)")
+            if not _duplicates(self.hass,host):
+                menu.insert(0,"reachability_continue")
+        return self.async_show_menu(step_id=f"reachability_{status}",menu_options=menu,
+                                    description_placeholders=placeholders)
+
+    async def async_step_reachability_continue(self,user_input=None):
+        result=self._reachability_result
+        host=self._reachability_host
+        if (result is None or result.status!="found" or result.evidence is None
+                or not private_ipv4(host) or self._discovered.get(host)!=result.evidence):
+            return await self.async_step_reachability()
+        if _duplicates(self.hass,host):return self.async_abort(reason="already_configured")
+        self._discovery_host=host
+        return await self.async_step_discovery_credentials()
+
+    async_step_reachability_found=async_step_reachability_result
+    async_step_reachability_responded=async_step_reachability_result
+    async_step_reachability_timeout=async_step_reachability_result
+    async_step_reachability_refused=async_step_reachability_result
+    async_step_reachability_unreachable=async_step_reachability_result
+    async_step_reachability_connection=async_step_reachability_result
+    async_step_reachability_tls=async_step_reachability_result
+    async_step_reachability_certificate_changed=async_step_reachability_result
+    async_step_reachability_conflict=async_step_reachability_result
+    async_step_reachability_invalid=async_step_reachability_result
+    async_step_reachability_busy=async_step_reachability_result
+    async_step_reachability_unknown=async_step_reachability_result
 
     async def async_step_discovery_results(self,user_input=None):
         if not self._discovered:
-            return self.async_show_menu(step_id="discovery_empty",menu_options=["manual","search"])
+            return self.async_show_menu(step_id="discovery_empty",menu_options=["manual","search","full_search","reachability"])
         errors={}
         if user_input is not None:
             host=user_input.get("discovery_host")
@@ -129,6 +308,11 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
                 host,user,password=_values({**user_input,CONF_HOST:host})
                 if _duplicates(self.hass,host):return self.async_abort(reason="already_configured")
                 self._support_stage="public_probe"
+                if self._full_selected is not None:
+                    fresh=await available_subnets(self.hass)
+                    if fresh.get(str(self._full_selected.network))!=self._full_selected:
+                        raise WrongModel("Selected local network changed")
+                self._support_stage="public_probe"
                 evidence=await self.hass.async_add_executor_job(probe,host)
                 if (evidence.conflict or not (evidence.model or evidence.srp)
                         or evidence.model!=previous.model or evidence.srp!=previous.srp):
@@ -155,6 +339,8 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
             }),description_placeholders={"host":host,"model":MODELS.get(previous.model,"FGA2233 / FGA2235 (SRP)")},errors=errors)
 
     async def async_step_manual(self,user_input=None) -> ConfigFlowResult:
+        self._reachability_result=None
+        self._full_selected=None
         errors={}
         defaults={}
         if user_input is not None:
@@ -215,6 +401,10 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
         self._selected=None
         try:
             if _duplicates(self.hass,host):return self.async_abort(reason="already_configured")
+            if self._full_selected is not None:
+                fresh=await available_subnets(self.hass)
+                if fresh.get(str(self._full_selected.network))!=self._full_selected:
+                    raise WrongModel("Selected local network changed")
             if evidence.model and evidence.model!=selected or evidence.srp and selected not in (*SRP,"srp"):
                 raise WrongModel("Selected interface conflicts with public model")
             if selected=="kaon_cg3006" and user!="admin":raise InvalidAuth()
@@ -228,7 +418,8 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
             # Also block old per-model entries on a different IP when serial matches.
             if any(e.domain in MODELS and e.unique_id==binding.identifier for e in self.hass.config_entries.async_entries()):
                 return self.async_abort(reason="already_configured")
-            return self.async_create_entry(title=f"{MODELS[binding.model]} ({host})",data=entry_data(binding,host,user,password))
+            self._customer_pending=(binding.identifier,host,f"{MODELS[binding.model]} ({host})",entry_data(binding,host,user,password))
+            return await self.async_step_customer_contact()
         except AbortFlow:raise
         except (BindingError,ProbeError) as err:
             initial_failure(self._support_stage,classify(err),self._support_hint)
@@ -236,6 +427,40 @@ class TelekomConfigFlow(ConfigFlow,domain=DOMAIN):
         except Exception as err:
             initial_failure(self._support_stage,classify(err),self._support_hint)
             return self.async_abort(reason=_error(err))
+
+    async def async_step_customer_contact(self,user_input=None):
+        """Optional, after a single verified login; never store contact in entry data."""
+        pending=getattr(self,"_customer_pending",None)
+        if pending is None:return self.async_abort(reason="cannot_connect")
+        identifier,host,title,data=pending
+        errors={}
+        if user_input is not None:
+            if _duplicates(self.hass,host):return self.async_abort(reason="already_configured")
+            self._abort_if_unique_id_configured()
+            if user_input.get("save_customer_contact") is True:
+                try:
+                    contact=validate_contact({k:user_input.get(k,"") for k in FIELDS})
+                except ValueError:
+                    errors["base"]="invalid_customer_contact"
+                else:
+                    try:
+                        await save_contact(self.hass,identifier,contact)
+                    except Exception:
+                        errors["base"]="customer_storage_failed"
+            else:
+                # A skip is local, non-PII metadata only. Storage failure must
+                # never stop modem setup; the optional offer can be dismissed later.
+                try:
+                    await dismiss_contact(self.hass,identifier)
+                except Exception:
+                    pass
+            if not errors:
+                self._customer_pending=None
+                return self.async_create_entry(title=title,data=data)
+        return self.async_show_form(step_id="customer_contact",data_schema=vol.Schema({
+            vol.Required("save_customer_contact",default=False):bool,
+            **{vol.Optional(k,default=""):str for k in FIELDS},
+        }),errors=errors)
 
     async def async_step_reauth(self,entry_data) -> ConfigFlowResult:
         return await self.async_step_reauth_confirm()

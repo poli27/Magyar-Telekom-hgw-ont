@@ -28,13 +28,33 @@ def mode_value(value):
     return None
 
 
+def profile_mode(value):
+    """The named routed profile is verified; unknown profiles remain unknown."""
+    if not isinstance(value,str):
+        return None
+    v=value.strip().lower()
+    if v in ("bridge","bridged","all_ports_bridged","one_port_bridged"):
+        return "bridge"
+    if v=="routed":
+        return "router"
+    return None
+
+
+def combined_mode(legacy, profile):
+    """Authoritative combined mode. Legacy OFF alone is unreliable on FAST3896."""
+    legacy_mode=mode_value(legacy)
+    native_profile=profile_mode(profile)
+    if legacy_mode=="bridge" or native_profile=="bridge":
+        return "bridge"
+    if native_profile=="router" and (legacy in (None,"") or legacy_mode=="router"):
+        return "router"
+    # Unknown, omitted or contradictory non-routed evidence cannot authorize
+    # router-only actions. A legacy OFF alone has been reported in bridge mode.
+    return None
+
+
 def nat_router_mode(legacy, profile):
-    """One explicit routed result, no contradictory or unrecognized nonempty profile."""
-    if mode_value(legacy) == "bridge" or mode_value(profile) == "bridge":
-        return False
-    if profile not in (None, "") and mode_value(profile) != "router":
-        return False
-    return mode_value(profile) == "router" or mode_value(legacy) == "router"
+    return combined_mode(legacy,profile)=="router"
 
 
 def _bool(value):
@@ -153,11 +173,15 @@ def parse_nat_snapshot(value, dmz_enabled=None, dmz_client=None):
     return {"port_mappings": rules, "dmz_enabled": dmz_status, "dmz_host": dmz_host}
 
 
-async def read_nat_snapshot(get_optional, legacy_mode):
-    """Only explicit routed mode may enter the native XMO NAT read path."""
+_PROFILE_UNREAD = object()
+
+
+async def read_nat_snapshot(get_optional, legacy_mode, profile=_PROFILE_UNREAD):
+    """Use the same native mode snapshot as Wi-Fi and clients when supplied."""
     if mode_value(legacy_mode) == "bridge":
         return None
-    profile = await get_optional(BRIDGE_PROFILE)
+    if profile is _PROFILE_UNREAD:
+        profile = await get_optional(BRIDGE_PROFILE)
     if not nat_router_mode(legacy_mode, profile):
         return None
     table = await get_optional(PORT_MAPPINGS)

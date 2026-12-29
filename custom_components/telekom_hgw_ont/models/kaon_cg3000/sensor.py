@@ -89,7 +89,7 @@ STARTUP=tuple(
 WIFI=tuple(
  Field(prefix+"_"+key,label+" "+name,"mdi:wifi")
  for prefix,label in (("wifi_24","Wi-Fi 2,4 GHz"),("wifi_5","Wi-Fi 5 GHz"),("guest_24","Vendég Wi-Fi 2,4 GHz"),("guest_5","Vendég Wi-Fi 5 GHz"))
- for key,name in (("ssid","hálózatnév"),("bssid","BSSID"),("status","hálózat állapota"),("hidden","SSID elrejtése"),
+ for key,name in (("ssid","hálózatnév"),("bssid","BSSID"),("status","hálózat engedélyezése (beállítás)"),("hidden","SSID elrejtése"),
      ("isolation","AP izoláció"),("max_clients","legnagyobb kliensszám"),("osen","OSEN"),
      ("preauth","előhitelesítés"),("reauth","újrahitelesítés"),("rekey","újrakulcsolás"),("radius_server_ip","RADIUS-kiszolgáló"),
      ("radius_server_port","RADIUS-port"),("radius_key_length","RADIUS-kulcshossz"),("pmf","PMF"),

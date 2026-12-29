@@ -1,11 +1,12 @@
 """HA diagnostics and standalone support export, explicit safe schema only."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from math import isfinite
 import re
 
 from .registry import entry_model
+from .dashboard_data import channel_rows, freshness, DOCSIS_MODELS
 from .support_log import VERSION, history
 
 # Never export raw data, arbitrary strings or config entry data. Strings are
@@ -67,6 +68,71 @@ def safe_technical_values(model,values):
     if hardware is not None:out["hardware_version"]=hardware
     return out
 
+# Complete channel measurements: never export the panel's arbitrary strings.
+_CHANNEL_NUMERIC={
+    "id":(0,65535),"index":(0,65535),"frequency_mhz":(0.001,10000),
+    "width_mhz":(0.001,10000),"bandwidth_mhz":(0.001,10000),
+    "power_dbmv":(-100,100),"snr_db":(0.001,100),
+    "symbol_rate":(0,1000000000),
+    "corrected":(0,2**64-1),"uncorrectable":(0,2**64-1),"unerrored":(0,2**64-1),
+    "modulation_profile":(0,65535),"profile_id_31":(0,65535),
+}
+_INTEGERS={"id","index","corrected","uncorrectable","unerrored","modulation_profile","profile_id_31"}
+_MODULATION={f"qam{n}":f"QAM{n}" for n in (4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384)}
+_MODULATION.update({f"{n}qam":f"QAM{n}" for n in (4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384)})
+_MODULATION.update({"qpsk":"QPSK","bpsk":"BPSK","ofdm":"OFDM","ofdma":"OFDMA","other":"Other","unknown":"Unknown"})
+_TYPE={k.casefold():k for k in ("SC-QAM Downstream","SC-QAM Upstream","OFDM Downstream","OFDMA Upstream","SC-QAM","OFDM","OFDMA","ATDMA","TDMA","Other")}
+_LOCK={k.casefold():k for k in ("Locked","Not locked","Unlocked","Lock","Not Locked")}
+_BONDING={k.casefold():k for k in ("Bonded","Not bonded","Partial Service")}
+_ENUMS={"type":_TYPE,"lock_status":_LOCK,"bonding":_BONDING,
+        "modulation":_MODULATION,"modulation_31":_MODULATION}
+def safe_channel_rows(model,raw):
+    if model not in DOCSIS_MODELS or not isinstance(raw,dict):return {}
+    output={}
+    for group,rows in channel_rows(raw,model).items():
+        cleaned=[]
+        for row in rows:
+            item={}
+            for key,(low,high) in _CHANNEL_NUMERIC.items():
+                value=row.get(key)
+                if key in _INTEGERS and isinstance(value,str) and re.fullmatch(r"[0-9]{1,5}",value):
+                    value=int(value)
+                if type(value) not in (int,float) or not low<=value<=high or not isfinite(value):
+                    continue
+                if key in _INTEGERS:
+                    if int(value)!=value:continue
+                    value=int(value)
+                if row.get("locked") is False and key in ("frequency_mhz","power_dbmv","snr_db"):continue
+                if group.startswith("us") and key=="snr_db":continue
+                item[key]=value
+            if type(row.get("locked")) is bool:item["locked"]=row["locked"]
+            for key,allowed in _ENUMS.items():
+                value=row.get(key)
+                if isinstance(value,str) and len(value)<=32:
+                    label=allowed.get(value.strip().casefold())
+                    if label:item[key]=label
+            # A native profile may be an enumerated modulation label, not a number.
+            if "modulation_profile" not in item:
+                value=row.get("modulation_profile")
+                if isinstance(value,str) and len(value)<=32 and (label:=_MODULATION.get(value.strip().casefold())):
+                    item["modulation_profile"]=label
+            if item:cleaned.append(item)
+        output[group]=cleaned
+    return output
+
+
+def safe_channel_measurements(model,coordinator,raw,pending=False):
+    if model not in DOCSIS_MODELS:return None
+    raw=raw if isinstance(raw,dict) else {}
+    age=freshness(coordinator,raw,pending)
+    timestamp=_date(age.get("timestamp"))
+    if timestamp is not None and datetime.fromisoformat(timestamp)>datetime.now(timezone.utc):
+        timestamp=None
+        age={"status":"missing"}
+    return {"last_success":timestamp,"freshness":age["status"],
+            "groups":safe_channel_rows(model,raw) if not pending else {k:[] for k in ("ds30","ds31","us30","us31")}}
+
+
 def build_diagnostics(hass,entry):
     """No entry title/id, config, device/host ID or credentials in output."""
     model=entry_model(entry)
@@ -78,6 +144,25 @@ def build_diagnostics(hass,entry):
         "data":safe_technical_values(model,getattr(coord,"data",None)),
         "support_events":history(hass,entry),
     }
+    if model=="sagemcom_fast3896":
+        raw=getattr(coord,"data",None)
+        network=raw.get("network") if isinstance(raw,dict) else None
+        if isinstance(network,dict):
+            mode={}
+            for key in ("mode","legacy_mode","profile_mode"):
+                value=network.get(key)
+                if value in ("router","bridge"):mode[key]=value
+                else:mode[key]=None
+            for key in ("wifi24_operational","wifi5_operational"):
+                value=network.get(key)
+                mode[key]=value if type(value) is bool else None
+            for key in ("wifi24_status","wifi5_status"):
+                value=network.get(key)
+                if isinstance(value,str) and value in ("UP","DOWN","DISABLED","DORMANT","LOWERLAYERDOWN","NOTPRESENT","ERROR","UNKNOWN"):
+                    mode[key]=value
+            result["cable_router_mode"]=mode
+    channels=safe_channel_measurements(model,coord,getattr(coord,"data",None),bool(entry.options.get("factory_reset_pending")))
+    if channels is not None:result["docsis_channels"]=channels
     try:
         from homeassistant.const import __version__ as ha_version
         value=_version(ha_version,r"[0-9]{4}\.[0-9]{1,2}\.[0-9]{1,3}(?:[a-z][0-9]{1,4}|\.dev[0-9]{1,8})?")

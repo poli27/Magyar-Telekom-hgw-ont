@@ -25,10 +25,10 @@ UPNP = {"Creator":"UPNP","Enable":True,"ExternalPort":9999}
 class NatTests(unittest.TestCase):
     def test_mode(self):
         for legacy, profile, expected in [
-            (False, "routed", True), ("OFF",None,True), (None,"routed",True),
+            (False, "routed", True), ("OFF",None,False), (None,"routed",True),
             (True,"routed",False), (False,"all_ports_bridged",False),
             (False,"one_port_bridged",False), (False,"nonsense",False),
-            (None,None,False), ("unknown",None,False),
+            (None,None,False), ("unknown",None,False), ("unknown","routed",False), (False,"false",False),
         ]:
             with self.subTest(legacy=legacy,profile=profile):
                 self.assertEqual(nat_router_mode(legacy,profile),expected)

@@ -22,7 +22,7 @@ let confirm=false;let exported=null;
 const context=vm.createContext({
  HTMLElement:Node,document:{createElement:t=>new Node(t)},customElements:{get:k=>registry.get(k),define:(k,v)=>registry.set(k,v)},
  window:{confirm:()=>confirm},setInterval:()=>1,clearInterval:()=>{},setTimeout:()=>1,CustomEvent:class {},
- console,Date,Number,Math,JSON,String,Array,Set,Blob:class {constructor(parts){this.parts=parts;}},URL:{createObjectURL:blob=>{exported=blob.parts[0];return "blob:support"},revokeObjectURL:()=>{}}
+ console,Date,Number,Math,JSON,String,Array,Set,TextEncoder,btoa,Blob:class {constructor(parts){this.parts=parts;}},URL:{createObjectURL:blob=>{exported=blob.parts[0];return "blob:support"},revokeObjectURL:()=>{}}
 });
 const js=await readFile(new URL("../custom_components/telekom_hgw_ont/www/panel.js",import.meta.url),"utf8");
 vm.runInContext(js,context);
@@ -90,3 +90,80 @@ for(const s of ["Csatlakozott eszközök","Example-PC","192.0.2.10","02:00:00:00
 await panel.control(wifi,"turn_off");
 assert.equal(calls.filter(c=>c[0]==="service").length,1);
 console.log("Panel JS DOM contract: actual rendering, model navigation, independent SNR/power grades, NAT table, stale indicator and guarded correct entity service PASS");
+
+// Actual fault-report UI entry point: only the explicit button requests the
+// profile; preview excludes saved contact by default; local draft only.
+const faultCalls=[];
+let mailbox={recipient:"ugyfelszolgalat@telekom.hu",subject:"Example report",body:"Technical example only",includes_contact:false};
+panel._hass.callWS=async msg=>{
+ if(msg.type==="telekom_hgw_ont/fault_report"){
+  faultCalls.push(JSON.parse(JSON.stringify(msg)));
+  if(msg.action==="load")return {contact:{name:"Example Person",mt_id:"EXAMPLE-MT"}};
+  if(msg.action==="preview")return {...mailbox,body:mailbox.body+(msg.include_contact?"\nExample Person":"")};
+  if(msg.action==="save")return {contact:msg.contact};
+  if(msg.action==="delete")return {contact:{}};
+ }return {entries:[first,second]};
+};
+assert.equal(faultCalls.length,0);
+const faultButton=walk(panel.shadowRoot,n=>n.tagName==="button"&&n.textContent==="Telekom hibabejelentés")[0];
+assert(faultButton);
+await faultButton.handlers.click();
+assert.equal(faultCalls.length,1);assert.equal(faultCalls[0].action,"load");assert.equal(faultCalls[0].entry_id,"second");
+const previewButton=()=>walk(panel.shadowRoot,n=>n.tagName==="button"&&n.textContent==="Hibabejelentés előnézete")[0];
+await previewButton().handlers.click();
+assert.equal(faultCalls.at(-1).include_contact,false);
+assert.equal(panel._fault.preview.body,"Technical example only");
+const contactCheckbox=walk(panel.shadowRoot,n=>n.tagName==="input"&&n.type==="checkbox")[0];
+contactCheckbox.checked=true;contactCheckbox.handlers.change();
+await previewButton().handlers.click();
+assert.equal(faultCalls.at(-1).include_contact,true);
+assert.match(panel._fault.preview.body,/Example Person/);
+const bodyField=walk(panel.shadowRoot,n=>n.tagName==="textarea")[0];bodyField.value="Edited technical preview";
+bodyField.handlers.input();assert.equal(panel._fault.preview.body,"Edited technical preview");
+confirm=false;exported=null;panel.downloadFault();assert.equal(exported,null);
+confirm=true;panel.downloadFault();assert.match(exported,/Edited technical preview/);assert.doesNotMatch(exported,/Example Person/);
+panel._fault.preview.subject="Árvíztűrő tükörfúrógép ".repeat(4);
+panel._fault.preview.body="Műszaki adatok\nSzerkesztett szöveg";
+exported=null;panel.downloadFaultEml();
+assert.match(exported,/^X-Unsent: 1\r\nTo: ugyfelszolgalat@telekom.hu\r\nSubject: =\?UTF-8\?B\?/);
+assert.match(exported,/Content-Transfer-Encoding: base64\r\n\r\n/);
+const [headers,encodedBody]=exported.split("\r\n\r\n");
+const decodedBody=Buffer.from(encodedBody.replace(/\r\n/g,""),"base64").toString("utf8");
+assert.equal(decodedBody,"Műszaki adatok\r\nSzerkesztett szöveg");
+const subject=Array.from(headers.matchAll(/=\?UTF-8\?B\?([^?]+)\?=/g),x=>Buffer.from(x[1],"base64").toString("utf8")).join("");
+assert.equal(subject,panel._fault.preview.subject);
+for(const value of ["test@example.invalid\r\nBcc: other@example.invalid","test@example.invalid?bcc=x"]){
+ panel._fault.preview.recipient=value;exported=null;panel.downloadFaultEml();assert.equal(exported,null);
+}
+panel._fault.preview.recipient="ugyfelszolgalat@telekom.hu";
+panel._fault.preview.subject="test\r\nBcc: other@example.invalid";exported=null;panel.downloadFaultEml();assert.equal(exported,null);
+const before=faultCalls.length;await panel.refresh(true);assert.equal(faultCalls.length,before);
+panel.closeFault();assert.equal(panel._fault,null);assert(!panel.shadowRoot.textContent.includes("Example Person"));
+console.log("Fault report panel DOM contract: explicit contact load, opt-in preview, editable draft, confirmed local download, close clears draft PASS");
+const seenOfferCalls=[],dismissed=new Set();
+const upgraded=new Panel();
+upgraded._hass={callWS:async msg=>{
+ if(msg.type==="telekom_hgw_ont/dashboard")return {entries:[first,second]};
+ seenOfferCalls.push(JSON.parse(JSON.stringify(msg)));
+ if(msg.action==="offer")return {offer:!dismissed.has(msg.entry_id)};
+ if(msg.action==="dismiss"){dismissed.add(msg.entry_id);return {offer:false}}
+ if(msg.action==="load")return {contact:{}};
+ throw new Error("unexpected request");
+}};
+await upgraded.refresh(true);
+assert.equal(upgraded._offer.entry,"first");
+assert.equal(seenOfferCalls.length,1);
+assert.match(upgraded.shadowRoot.textContent,/Most nem, ne kérdezd újra/);
+await upgraded.refresh(true);assert.equal(seenOfferCalls.length,1);
+await upgraded.answerOffer(false);
+assert.equal(upgraded._offer,null);assert(dismissed.has("first"));
+await upgraded.refresh(true);assert.equal(seenOfferCalls.filter(c=>c.action==="offer"&&c.entry_id==="first").length,1);
+upgraded.selected="second";await upgraded.maybeOffer();
+assert.equal(upgraded._offer.entry,"second");assert.equal(seenOfferCalls.filter(c=>c.action==="offer"&&c.entry_id==="second").length,1);
+await upgraded.answerOffer(true);
+assert.equal(upgraded._offer,null);assert.equal(upgraded._fault.entry,"second");assert(dismissed.has("second"));
+upgraded.closeFault();
+const reopened=new Panel();reopened._hass=upgraded._hass;await reopened.refresh(true);assert.equal(reopened._offer,null);
+reopened.selected="second";await reopened.maybeOffer();assert.equal(reopened._offer,null);
+assert.equal(seenOfferCalls.filter(c=>c.action==="load").length,1);
+console.log("Optional first-use offer: one selected entry at a time, persisted decline, explicit contact editor, no repeat after reopening PASS");

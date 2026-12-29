@@ -78,7 +78,7 @@ STARTUP=tuple(Field("startup_"+key,"DOCSIS "+name,"mdi:network-outline",diagnost
     for key,name in (("downstream","letöltés"),("boot","Boot"),("connectivity","kapcsolat"),("configuration","konfiguráció"),("security","biztonság")))
 WIFI=tuple(Field(prefix+"_"+key,label+" "+name,"mdi:wifi")
     for prefix,label in (("wifi_24","Wi-Fi 2,4 GHz"),("wifi_5","Wi-Fi 5 GHz"))
-    for key,name in (("ssid","hálózatnév"),("status","főhálózat állapota"),("radio_status","rádió állapota"),("hidden","SSID elrejtése"),("security","titkosítási mód"),("channel","csatorna"),("bandwidth","sávszélesség"),("tx_power","adó teljesítménybeállítás"),("nmode","rádiómód"),("country","ország"),("band","frekvenciasáv"),("interface_up","interfész állapot"),("isolation","izoláció"),("wmm","WMM"),("wps","WPS"),("mode","üzemmód"),("network","hálózat")))
+    for key,name in (("ssid","hálózatnév"),("status","főhálózat engedélyezése (beállítás)"),("radio_status","rádió engedélyezése (beállítás)"),("hidden","SSID elrejtése"),("security","titkosítási mód"),("channel","csatorna"),("bandwidth","sávszélesség"),("tx_power","adó teljesítménybeállítás"),("nmode","rádiómód"),("country","ország"),("band","frekvenciasáv"),("interface_up","natív interfész állapot"),("isolation","izoláció"),("wmm","WMM"),("wps","WPS"),("mode","üzemmód"),("network","hálózat")))
 GUESTS=tuple(Field(prefix+"_guest"+str(j)+"_"+key,label+" vendég "+str(j)+" "+name,"mdi:wifi")
     for prefix,label in (("wifi_24","Wi-Fi 2,4 GHz"),("wifi_5","Wi-Fi 5 GHz")) for j in range(1,5)
     for key,name in (("ssid","SSID"),("security","titkosítás"),("hidden","elrejtés"),("interfaceup","aktív"),("isolate","izoláció"),("disabled","letiltás")))

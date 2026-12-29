@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from ...support_log import log_operation, safe_error
 from .api import Fast3896Client, SagemcomAuthError, SagemcomConnectionError, SagemcomError
-from .network_data import network_values
+from .network_data import network_values, router_mode
 from .const import (
     CONF_EVENT_LOG,
     CONF_SCAN_INTERVAL,
@@ -81,10 +81,16 @@ class Fast3896Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         now = dt_util.now()
         data = summarize_docsis(raw)
         data["network"] = network_values(raw)
-        for key in ("client_list_status","connected_clients","connected_clients_count"):
-            if key in raw:data[key]=raw[key]
-        data["nat"] = raw.get("nat")
-        data["routed_controls"] = raw.get("routed_controls")
+        if router_mode(data["network"]):
+            for key in ("client_list_status","connected_clients","connected_clients_count"):
+                if key in raw:data[key]=raw[key]
+            data["nat"]=raw.get("nat")
+            data["routed_controls"]=raw.get("routed_controls")
+        else:
+            # Defensive consistency at the HA boundary, including missing
+            # profile or partial native reads; never expose stale routed data.
+            data["client_list_status"]="unavailable"
+            data["nat"]=data["routed_controls"]=None
         data["software_version"] = raw.get("Device/DeviceInfo/SoftwareVersion")
         data["reboot_count"] = raw.get("Device/DeviceInfo/RebootCount")
         data["last_reboot_cause"] = raw.get("Device/WatchDog/LastRebootCause")

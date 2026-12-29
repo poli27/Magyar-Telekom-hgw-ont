@@ -19,7 +19,7 @@ from homeassistant.helpers import entity_registry as er
 from . import Fast3896ConfigEntry
 from .entity import Fast3896Entity
 from .const import DOMAIN
-from .network_data import NAMES
+from .network_data import NAMES, network_sensor_value
 
 UNIT_DB = "dB"
 UNIT_DBMV = "dBmV"
@@ -194,9 +194,8 @@ SENSORS: tuple[Fast3896SensorDescription, ...] = (
 NETWORK_SENSORS = tuple(
     Fast3896SensorDescription(key="network_" + key, name=name,
         entity_category=EntityCategory.DIAGNOSTIC,
-        entity_registry_visible_default=(key != "bridge_mode"),
         icon="mdi:earth" if "ipv" in key else "mdi:lan-connect",
-        value_fn=lambda data, key=key: (data.get("network") or {}).get(key))
+        value_fn=lambda data, key=key: network_sensor_value(data,key))
     for key, name in NAMES.items()
 )
 
@@ -237,8 +236,14 @@ async def async_setup_entry(
     registry = er.async_get(hass)
     legacy_id = registry.async_get_entity_id("sensor", DOMAIN, f"{entry.unique_id or entry.entry_id}_network_bridge_mode")
     legacy = registry.async_get(legacy_id) if legacy_id else None
-    if legacy is not None and legacy.device_id is not None:
-        registry.async_update_entity(legacy_id, device_id=None)
+    # Older releases hid and detached this one entity. Only reverse the
+    # integration's hide flag, never a user's preference or disabled state.
+    # HA reattaches the existing unique_id via inherited modem DeviceInfo
+    # during normal async_add_entities, preserving its registered entity_id.
+    if (legacy is not None and legacy.config_entry_id == entry.entry_id
+            and legacy.platform == DOMAIN
+            and legacy.hidden_by == er.RegistryEntryHider.INTEGRATION):
+        registry.async_update_entity(legacy_id, hidden_by=None)
     log_enabled = (coordinator.data or {}).get("event_log_enabled", True)
     async_add_entities(
         Fast3896Sensor(coordinator, desc)
@@ -283,14 +288,6 @@ class Fast3896Sensor(Fast3896Entity, SensorEntity):
 
     entity_description: Fast3896SensorDescription
 
-    def __init__(self, coordinator, description):
-        super().__init__(coordinator, description)
-        if description.key == "network_bridge_mode":
-            # Preserve the same unique_id / entity_id for dashboards, but do
-            # not attach this redundant diagnostic to the modem device page.
-            self._attr_device_info = None
-            self._attr_has_entity_name = False
-
     # Channel tables and log lines change every poll and would bloat the recorder.
     _unrecorded_attributes = frozenset({"downstream", "upstream", "log", "ethernet_ports", "power_sensors", "temperature_sensors", "port_mappings", "dmz_host"})
 
@@ -299,7 +296,8 @@ class Fast3896Sensor(Fast3896Entity, SensorEntity):
         if not super().available:
             return False
         return (self.native_value is not None
-                if self.entity_description.key in {"nat_port_mappings", "nat_dmz"}
+                if self.entity_description.key in {"nat_port_mappings", "nat_dmz", "network_bridge_mode",
+                    "network_wifi24_enable","network_wifi5_enable","connected_clients_count"}
                 else True)
 
     @property

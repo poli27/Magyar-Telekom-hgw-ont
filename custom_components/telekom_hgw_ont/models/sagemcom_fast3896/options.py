@@ -75,13 +75,18 @@ class Fast3896OptionsFlow(OptionsFlow):
     def _data(self):
         c=self._coordinator()
         if c is None or not c.last_update_success:return {}
+        if not router_mode((c.data or {}).get("network") or {}):return {}
         data=(c.data or {}).get("routed_controls") or {}
         serial=data.get("serial");expected=self.config_entry.unique_id
         if not isinstance(serial,str) or not isinstance(expected,str) or serial.lower()!=expected.lower():return {}
         return data
 
     async def async_step_init(self, user_input=None) -> ConfigFlowResult:
-        choices=["polling", "wifi24_ssid", "wifi24_password", "wifi24_security", "wifi5_ssid", "wifi5_password", "wifi5_security", "band_steering", "factory_reset"]
+        choices=["polling"]
+        coordinator=self._coordinator()
+        if coordinator is not None and coordinator.last_update_success and router_mode((coordinator.data or {}).get("network") or {}):
+            choices.extend(["wifi24_ssid","wifi24_password","wifi24_security","wifi5_ssid","wifi5_password","wifi5_security","band_steering"])
+        choices.append("factory_reset")
         data=self._data()
         if data.get("port_forward_available"):choices.append("port_forward")
         if data.get("dmz_writable"):choices.append("dmz")
@@ -104,7 +109,7 @@ class Fast3896OptionsFlow(OptionsFlow):
     async def _wifi_profile(self, band, field, user_input):
         coordinator = getattr(self.config_entry, "runtime_data", None)
         network = (getattr(coordinator, "data", None) or {}).get("network") or {}
-        if coordinator is None or not coordinator.last_update_success or not router_mode(network.get("bridge_mode")):
+        if coordinator is None or not coordinator.last_update_success or not router_mode(network):
             return self.async_abort(reason="wifi_router_only")
         errors = {}
         if user_input is not None:
@@ -187,7 +192,7 @@ class Fast3896OptionsFlow(OptionsFlow):
     async def _wifi_advanced(self, band, field, user_input):
         coordinator = getattr(self.config_entry, "runtime_data", None)
         network = (getattr(coordinator, "data", None) or {}).get("network") or {}
-        if coordinator is None or not coordinator.last_update_success or not router_mode(network.get("bridge_mode")):
+        if coordinator is None or not coordinator.last_update_success or not router_mode(network):
             return self.async_abort(reason="wifi_router_only")
         try:
             caps = await coordinator.client.async_wifi_capabilities()

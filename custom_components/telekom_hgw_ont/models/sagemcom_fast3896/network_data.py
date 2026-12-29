@@ -3,6 +3,11 @@ from __future__ import annotations
 
 import ipaddress
 
+if __package__:
+    from .nat_data import BRIDGE_PROFILE, combined_mode, mode_value, profile_mode
+else:
+    from nat_data import BRIDGE_PROFILE, combined_mode, mode_value, profile_mode
+
 CM = 'Device/IP/Interfaces/Interface[Alias="IP_CM_DATA"]'
 WAN = 'Device/IP/Interfaces/Interface[Alias="IP_DATA"]'
 CM4 = CM + '/IPv4Addresses/IPv4Address[Alias="IP_CM_DATA_ADDRESS"]'
@@ -25,6 +30,7 @@ NETWORK_PATHS = {
     "time_server": DOCSIS + "/TimeServerIPAddress",
     "thermal": DOCSIS + "/ThermalThrottleState",
     "bridge_mode": "Device/Managers/NetworkData/BridgedMode",
+    "bridge_profile": BRIDGE_PROFILE,
     "wan_ipv6_gateway": "Device/Managers/IPv6/DefaultGateway",
     "wan_ipv4": WAN4 + "/IPAddress",
     "wan_ipv4_alt": WAN + '/IPv4Addresses/IPv4Address[Alias="IP"]/IPAddress',
@@ -35,6 +41,8 @@ NETWORK_PATHS = {
     "wan_ipv6_prefixes": WAN + "/IPv6Prefixes",
     "wifi24_enable": RADIOS + '[Alias="RADIO2G4"]/Enable',
     "wifi5_enable": RADIOS + '[Alias="RADIO5G"]/Enable',
+    "wifi24_status": RADIOS + '[Alias="RADIO2G4"]/Status',
+    "wifi5_status": RADIOS + '[Alias="RADIO5G"]/Status',
     "wifi24_ssid": SSIDS + '[Alias="WL_PRIV"]/SSID',
     "wifi5_ssid": SSIDS + '[Alias="WL_VIDEO_5G"]/SSID',
     "wifi24_channel": RADIOS + '[Alias="RADIO2G4"]/Channel',
@@ -44,6 +52,8 @@ NETWORK_PATHS = {
     "wifi24_security": 'Device/WiFi/AccessPoints/AccessPoint[Alias="PRIV0"]/Security/ModeEnabled',
     "wifi5_security": 'Device/WiFi/AccessPoints/AccessPoint[Alias="VID1"]/Security/ModeEnabled',
 }
+
+MODE_STATUS_KEYS=frozenset({'bridge_mode','bridge_profile','wifi24_status','wifi5_status'})
 
 # Never expose secret/password fields, even if returned incidentally by XMO.
 NAMES = {
@@ -109,6 +119,21 @@ def _ip(value, version, public=False):
 
 def network_values(raw):
     v = {key: _scalar(raw.get(path)) for key, path in NETWORK_PATHS.items()}
+    # Preserve the raw configured Enable internally for the router-mode switch,
+    # but never present it as an actual radio operating state.
+    legacy=v.get("bridge_mode")
+    profile=v.get("bridge_profile")
+    mode=combined_mode(legacy,profile)
+    v["bridge_mode"]="ON" if mode=="bridge" else "OFF" if mode=="router" else None
+    v["mode"]=mode
+    v["legacy_mode"]=mode_value(legacy)
+    v["profile_mode"]=profile_mode(profile)
+    for band in ("wifi24","wifi5"):
+        enabled=as_bool(v.get(band+"_enable"))
+        status=radio_status(v.get(band+"_status"))
+        v[band+"_enable"]=enabled
+        v[band+"_status"]=status
+        v[band+"_operational"]=operational_radio(mode,status,enabled)
     v["wan_ipv4"] = _ip(v.get("wan_ipv4"), 4) or _ip(v.get("wan_ipv4_alt"), 4)
     v["public_ipv4"] = _ip(v["wan_ipv4"], 4, public=True)
     addresses = _rows(raw.get(NETWORK_PATHS["wan_ipv6_addresses"]), "IPv6Addresses")
@@ -129,7 +154,8 @@ def network_values(raw):
     v["wan_ipv6"] = valid_v6[0] if valid_v6 else None
     v["wan_prefix"] = valid_prefix[0] if valid_prefix else None
     # Keep modem management addresses distinct from subscriber WAN addresses.
-    return {key: v.get(key) for key in NAMES}
+    return {key:v.get(key) for key in (*NAMES,"mode","legacy_mode","profile_mode",
+            "wifi24_status","wifi5_status","wifi24_operational","wifi5_operational")}
 
 
 
@@ -161,8 +187,42 @@ def wifi_profile_valid(band, field, value):
     return 8 <= len(value) <= 63 and all(32 <= ord(ch) <= 126 for ch in value)
 
 
-def router_mode(value):
-    return as_bool(value) is False or str(value).strip().lower() in ("router", "routed", "routing")
+_MODE_UNREAD=object()
+
+
+def router_mode(value,profile=_MODE_UNREAD):
+    """Positive normalized snapshot, or both freshly read native fields."""
+    if profile is not _MODE_UNREAD:
+        return combined_mode(value,profile)=="router"
+    return isinstance(value,dict) and value.get("mode")=="router" and value.get("bridge_mode")=="OFF"
+
+
+_RADIO_STATES={"UP","DOWN","DISABLED","DORMANT","LOWERLAYERDOWN","NOTPRESENT","ERROR","UNKNOWN"}
+_RADIO_NONOPERATIONAL={"DOWN","DISABLED","DORMANT","LOWERLAYERDOWN","NOTPRESENT"}
+
+
+def radio_status(value):
+    if not isinstance(value,str):return None
+    value=value.strip().upper().replace("_","").replace("-","")
+    return value if value in _RADIO_STATES else None
+
+
+def operational_radio(mode,status,configured):
+    """True only for an operational native radio in verified routed mode."""
+    if status in _RADIO_NONOPERATIONAL:
+        return False
+    if status=="UP" and mode=="router" and configured is not False:
+        return True
+    # Missing/contradictory status must not invent RF transmission or an
+    # inactive radio. Bridge mode alone disables controls, not evidence of RF.
+    return None
+
+
+def network_sensor_value(data,key):
+    network=(data.get("network") or {})
+    if key in ("wifi24_enable","wifi5_enable"):
+        return network.get(key.replace("_enable","_operational"))
+    return network.get(key)
 
 # Only explicit advertised Personal modes and unambiguous readable boolean paths.
 STEERING_PATHS = (

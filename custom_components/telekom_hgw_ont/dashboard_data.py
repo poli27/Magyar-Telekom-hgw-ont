@@ -46,6 +46,24 @@ def group_key(key,domain):
     if key.startswith(("download","upload","rx_","tx_","broadcast","multicast","unicast","packets","errors")):return "traffic"
     return "details"
 
+# Configured Enable/disabled fields are not an observation of RF transmission.
+_CONFIGURED_WIFI_FIELDS={
+    "kaon_cg3000":{"wifi_24_status","wifi_5_status","guest_24_status","guest_5_status"},
+    "kaon_cg3006":{f"wifi_{band}_{key}" for band in ("24","5") for key in ("status","radio_status")},
+    "technicolor_fga2233":{f"wifi_{band}_{key}" for band in ("24","5") for key in ("status","ap_status")} | {"guest_24_ap_status","guest_5_ap_status"},
+    "vantiva_fga2235":{f"wifi_{band}_{key}" for band in ("24","5") for key in ("status","ap_status")} | {"guest_24_ap_status","guest_5_ap_status"},
+    "sagemcom_fast5670":{"wifi_24_guest_enabled","wifi_5_guest_enabled"},
+    "sagemcom_fast5655v2":{"wifi_24_guest_enabled","wifi_5_guest_enabled"},
+    "kaon_pg2380g":{f"wifi_{band}_{key}" for band in ("24","5","6") for key in ("physical_radio_enabled","ap_status","guest_enabled")},
+    "kaon_pg2390g":{f"wifi_{band}_{key}" for band in ("24","5") for key in ("physical_radio_enabled","ap_status","guest_enabled","guest_main_enabled")},
+}
+
+def configured_wifi_field(model,key,domain):
+    """Mark configured states; operational native status remains separate."""
+    if domain=="switch" and key.startswith(("wifi","guest")) and "steering" not in key:
+        return True
+    return domain in ("sensor","binary_sensor") and key in _CONFIGURED_WIFI_FIELDS.get(model,())
+
 def describe_entity(registry_entry,config_entry,state):
     """Entity registry identities are authoritative, including user-renamed entity IDs."""
     if registry_entry.config_entry_id!=config_entry.entry_id or registry_entry.platform!="telekom_hgw_ont" or getattr(registry_entry,"disabled_by",None) is not None or str(getattr(registry_entry,"hidden_by",""))=="user":
@@ -62,6 +80,8 @@ def describe_entity(registry_entry,config_entry,state):
     a=getattr(state,"attributes",{}) or {}
     name=registry_entry.name or registry_entry.original_name or a.get("friendly_name") or key.replace("_"," ")
     if not isinstance(name,str) or SECRET.search(name):return None
+    if configured_wifi_field(config_entry.data.get("modem_model"),key,domain) and "beállítás" not in name.casefold():
+        name += " (beállítás)"
     value=scalar(getattr(state,"state",None))
     result={"entity_id":entity_id,"key":key,"group":group_key(key,domain),"domain":domain,
             "name":name[:180],"value":value,"unit":scalar(a.get("unit_of_measurement"),30),
@@ -168,6 +188,10 @@ def client_snapshot(raw,model,age,pending=False):
     if model not in CLIENT_LIST_MODELS:
         return {"status":"unsupported","rows":[]}
     if pending:return {"status":"unavailable","rows":[]}
+    if model=="sagemcom_fast3896":
+        mode=raw.get("network") or {}
+        if mode.get("mode")!="router" or mode.get("bridge_mode")!="OFF":
+            return {"status":"unavailable","rows":[]}
     rows=raw.get("connected_clients")
     if raw.get("client_list_status")!="available" or not isinstance(rows,list):
         return {"status":"unavailable","rows":[]}

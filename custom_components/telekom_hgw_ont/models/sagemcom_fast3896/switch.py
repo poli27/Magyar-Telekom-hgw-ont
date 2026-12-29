@@ -28,10 +28,9 @@ def _radio_name(base, data, success, band):
     if not success:
         return f"{base} · Nincs friss adat"
     net = (data or {}).get("network") or {}
-    mode = net.get("bridge_mode")
-    if as_bool(mode) is True or str(mode).strip().lower() in ("bridge", "bridged"):
+    if net.get("mode")=="bridge":
         return f"{base} · Bridge aktív, nem módosítható"
-    if not router_mode(mode):
+    if not router_mode(net):
         return f"{base} · Üzemmód nem ismert"
     if as_bool(net.get(band)) is None:
         return f"{base} · Rádióadat hiányzik"
@@ -70,10 +69,11 @@ class WifiSwitch(Fast3896Entity, SwitchEntity):
     @property
     def available(self):
         net = (self.coordinator.data or {}).get("network") or {}
-        return super().available and router_mode(net.get("bridge_mode")) and as_bool(net.get(self._band)) is not None
+        return super().available and router_mode(net) and as_bool(net.get(self._band)) is not None
 
     @property
     def is_on(self):
+        if not self.available:return None
         return as_bool(((self.coordinator.data or {}).get("network") or {}).get(self._band))
 
     async def _change(self, enabled):
@@ -91,6 +91,10 @@ class WifiSwitch(Fast3896Entity, SwitchEntity):
         data = dict(self.coordinator.data or {})
         net = dict(data.get("network") or {})
         net[self._band] = actual
+        # The command acknowledges configured Enable; no new native Status was
+        # read, so keep its operating state unknown until the next real poll.
+        net[self._band.replace("_enable","_operational")]=None
+        net[self._band.replace("_enable","_status")]=None
         data["network"] = net
         self.coordinator.async_set_updated_data(data)
         record(self.coordinator.hass,self.coordinator.config_entry,"wifi","success")
@@ -116,11 +120,12 @@ class GuestSwitch(Fast3896Entity,SwitchEntity):
 
     @property
     def available(self):
-        return super().available and self._guest().get("writable") is True
+        net=(self.coordinator.data or {}).get("network") or {}
+        return super().available and router_mode(net) and self._guest().get("writable") is True
 
     @property
     def is_on(self):
-        return self._guest().get("enabled")
+        return self._guest().get("enabled") if self.available else None
 
     async def _change(self,enabled):
         if not self.available:raise HomeAssistantError("A vendéghálózat csak ellenőrzött router módban elérhető.")

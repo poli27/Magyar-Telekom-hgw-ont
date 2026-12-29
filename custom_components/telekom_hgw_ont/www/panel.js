@@ -50,30 +50,31 @@ function signalClass(value,type){
  return value>=32&&value<50?"good":value>=50&&value<=54?"warn":"bad";
 }
 class TelekomPanel extends HTMLElement{
- constructor(){super();this.attachShadow({mode:"open"});this.model=null;this.selected=null;this._timer=null;this._busy=false;this._active=new Set();this._closed=new Set();this._opened=new Set();this._message="";this._error="";this._lastSignature="";this._lastAttempt=0;}
+ constructor(){super();this.attachShadow({mode:"open"});this.model=null;this.selected=null;this._timer=null;this._busy=false;this._active=new Set();this._closed=new Set();this._opened=new Set();this._message="";this._error="";this._lastSignature="";this._lastAttempt=0;this._fault=null;this._offer=null;this._offerSeen=new Set();this._offerChecks=new Set();}
  connectedCallback(){this.render();this.refresh();if(!this._timer)this._timer=setInterval(()=>this.refresh(),15000);}
- disconnectedCallback(){clearInterval(this._timer);this._timer=null;}
+ disconnectedCallback(){clearInterval(this._timer);this._timer=null;this._fault=null;this._offer=null;this._offerSeen.clear();this.shadowRoot.replaceChildren();}
  set hass(value){this._hass=value;if(this.isConnected&&!this.model&&!this._busy&&Date.now()-this._lastAttempt>15000)this.refresh();}
  get hass(){return this._hass;}
  set narrow(value){this._narrow=value;if(this.isConnected)this.render();}
  get narrow(){return this._narrow;}
  async refresh(force=false){
-  if(!this.isConnected||!this.hass||this._busy)return;
+  if(!this.isConnected||!this.hass||this._busy||this._fault||this._offer)return;
   this._busy=true;this._lastAttempt=Date.now();
   try{
    const result=await this.hass.callWS({type:"telekom_hgw_ont/dashboard"});
-   if(!this.isConnected)return;
+   if(!this.isConnected||this._fault||this._offer)return;
    if(!result||!Array.isArray(result.entries))throw new Error("Érvénytelen válasz");
    const signature=JSON.stringify(result);
    this.model=result;this._error="";
    if(!result.entries.some(e=>e.entry_id===this.selected))this.selected=result.entries[0]?.entry_id||null;
    if(force||signature!==this._lastSignature){this._lastSignature=signature;this.render();}
+   await this.maybeOffer();
   }catch(_err){this._error="Most nem sikerült frissíteni a Home Assistant adatait. A korábbi adatok nem feltétlenül frissek.";this.render();}
   finally{this._busy=false;}
  }
  button(text,handler,cls=""){const b=el("button",cls,text);b.type="button";b.addEventListener("click",handler);return b}
  link(text,href,primary=false){const a=el("a","button"+(primary?" primary":""),text);a.href=href;return a}
- choose(entry){this.selected=entry.entry_id;this._closed.clear();this._opened.clear();this.render();}
+ choose(entry){this._fault=null;this._offer=null;this.selected=entry.entry_id;this._closed.clear();this._opened.clear();this.render();this.maybeOffer();}
  async downloadSupport(entry){
   if(!this.hass||!this.model?.entries?.some(e=>e.entry_id===entry.entry_id))return;
   try{
@@ -151,9 +152,145 @@ class TelekomPanel extends HTMLElement{
    td.textContent=fmt(v,key.endsWith("_bytes")?"B":key==="speed"&&typeof v==="number"?"Mbps":undefined)
   });
  }
+ async maybeOffer(){
+  const entry=this.model?.entries?.find(e=>e.entry_id===this.selected);
+  if(!this.isConnected||!entry||!this.hass||this._fault||this._offer||this._offerSeen.has(entry.entry_id)||this._offerChecks.has(entry.entry_id))return;
+  this._offerChecks.add(entry.entry_id);
+  try{
+   const result=await this.hass.callWS({type:"telekom_hgw_ont/fault_report",entry_id:entry.entry_id,action:"offer",contact:{},include_contact:false});
+   if(!this.isConnected||this.selected!==entry.entry_id||this._fault||this._offer)return;
+   if(result?.offer===true){this._offerSeen.add(entry.entry_id);this._offer={entry:entry.entry_id,busy:false,message:""};this.render();}
+   else if(result?.offer===false)this._offerSeen.add(entry.entry_id);
+  }catch(_err){/* Optional offer failure never interrupts modem monitoring. */}
+  finally{this._offerChecks.delete(entry.entry_id)}
+ }
+ async answerOffer(edit){
+  const offer=this._offer;if(!offer||offer.busy)return;offer.busy=true;this.render();
+  try{
+   const result=await this.hass.callWS({type:"telekom_hgw_ont/fault_report",entry_id:offer.entry,action:"dismiss",contact:{},include_contact:false});
+   if(result?.offer!==false)throw new Error("Unconfirmed dismissal");
+  }catch(_err){
+   if(this._offer===offer){offer.busy=false;offer.message="A választás helyi mentése most nem sikerült. Bezárhatod a kérdést; később újra megjelenhet.";this.render()}
+   return;
+  }
+  if(this._offer!==offer)return;
+  this._offer=null;this.render();
+  if(edit){const entry=this.model?.entries?.find(e=>e.entry_id===offer.entry);if(entry)await this.openFault(entry)}
+ }
+ offerPanel(){
+  const offer=this._offer;const c=el("section","card fault offer-card");c.setAttribute("role","dialog");c.setAttribute("aria-label","Opcionális Telekom kapcsolattartási adatok");c.append(el("h2",null,"Telekom hibabejelentés – opcionális"),
+   el("p",null,"Szeretnéd megadni a kapcsolattartási adataidat, hogy később gyorsabban elkészíthess egy hibabejelentést? Nem kötelező. Az adatok csak helyben tárolódnak, a HA mentései tartalmazhatják őket; nem küldjük el automatikusan."));
+  if(offer.message)c.append(el("p","notice",offer.message));
+  const yes=this.button("Adatok megadása",()=>this.answerOffer(true),"primary");
+  const no=this.button("Most nem, ne kérdezd újra",()=>this.answerOffer(false));
+  yes.disabled=no.disabled=offer.busy;c.append(yes,no);
+  if(offer.message)c.append(this.button("Bezárás mentés nélkül",()=>{this._offer=null;this.render();}));
+  return c;
+ }
+ async openFault(entry){
+  if(this._fault||!this.hass||!this.model?.entries?.some(e=>e.entry_id===entry.entry_id))return;
+  const draft={entry:entry.entry_id,contact:{},busy:true,include:false,preview:null,message:""};
+  this._fault=draft;this.render();
+  try{
+   const result=await this.hass.callWS({type:"telekom_hgw_ont/fault_report",entry_id:draft.entry,action:"load",contact:{},include_contact:false});
+   if(this._fault!==draft)return;draft.contact=result.contact||{};
+  }catch(_err){if(this._fault===draft)draft.message="A mentett adatok most nem olvashatók. Személyes adatok nélkül is készíthető tervezet."}
+  finally{if(this._fault===draft){draft.busy=false;this.render();}}
+ }
+ async faultAction(action,fields){
+  const draft=this._fault;if(!draft||draft.busy)return;draft.busy=true;draft.message="";this.render();
+  try{
+   const result=await this.hass.callWS({type:"telekom_hgw_ont/fault_report",entry_id:draft.entry,action,contact:{},include_contact:false,...fields});
+   if(this._fault!==draft)return;
+   if(action==="preview"){
+    if(typeof result.body!=="string"||typeof result.recipient!=="string"||typeof result.subject!=="string")throw new Error("Invalid preview");
+    draft.preview={recipient:result.recipient,subject:result.subject,body:result.body};
+    draft.message="Ez csak tervezet. Ellenőrizd és szerkeszd a szöveget, majd te magad küldd el.";
+   }else{draft.contact=result.contact||{};draft.preview=null;draft.message=action==="save"?"Helyi kapcsolattartási adatok mentve.":"Helyi kapcsolattartási adatok törölve."}
+  }catch(_err){if(this._fault===draft)draft.message="A művelet nem sikerült. Ellenőrizd az adatokat."}
+  finally{if(this._fault===draft){draft.busy=false;this.render();}}
+ }
+ closeFault(){this._fault=null;this.render();this.refresh(true);}
+ faultPanel(){
+  const d=this._fault;if(!d)return null;
+  const c=el("section","card fault");c.append(el("h2",null,"Telekom hibabejelentés"),
+   el("p","notice","Opcionális, helyi tervezet. Semmi nem kerül automatikusan a Telekomhoz vagy a fejlesztőhöz. A mentett személyes adatok a Home Assistant helyi tárolójában és mentéseiben szerepelhetnek."));
+  const close=this.button("Bezárás",()=>this.closeFault());c.append(close);
+  if(d.message)c.append(el("p","notice",d.message));
+  const contact=el("div","fault-fields");
+  for(const [key,label,max] of [["mt_id","MT ügyfél-azonosító",64],["name","Név",120],["address","Telepítési cím",240],["phone","Visszahívási telefonszám",40],["email","Kapcsolattartó e-mail",160]]){
+   const wrap=el("label",null,label);const input=el("input");input.type="text";input.maxLength=max;input.autocomplete="off";input.value=d.contact[key]||"";input.disabled=d.busy;
+   input.addEventListener("input",()=>{d.contact[key]=input.value;});
+   wrap.append(input);contact.append(wrap);
+  }
+  c.append(contact);
+  const save=this.button("Adatok mentése helyben",()=>{if(window.confirm("Elmented az adatokat a Home Assistant helyi tárolójában? A mentések is tartalmazhatják."))this.faultAction("save",{contact:d.contact})});
+  const del=this.button("Mentett adatok törlése",()=>{if(window.confirm("Törlöd a modemhez mentett személyes adatokat? A korábbi HA mentések másolatai megmaradhatnak."))this.faultAction("delete",{})});
+  save.disabled=del.disabled=d.busy;c.append(save,del);
+  const check=el("label","fault-check");const box=el("input");box.type="checkbox";box.checked=d.include;box.disabled=d.busy;
+  box.addEventListener("change",()=>{d.include=box.checked;d.preview=null;this.render()});check.append(box,el("span",null,"A mentett kapcsolattartási adatok kerüljenek a tervezetbe"));c.append(check);
+  const preview=this.button("Hibabejelentés előnézete",()=>this.faultAction("preview",{include_contact:d.include}),"primary");preview.disabled=d.busy;c.append(preview);
+  if(d.preview){
+   const fields=el("div","fault-fields");
+   for(const [key,label,max] of [["recipient","Címzett",254],["subject","Tárgy",160],["body","Levél szövege (szerkeszthető)",100000]]){
+    const wrap=el("label",null,label);const input=el(key==="body"?"textarea":"input");input.value=d.preview[key];input.maxLength=max;input.disabled=d.busy;
+    if(key!=="body")input.type="text";input.autocomplete="off";
+    input.addEventListener("input",()=>{if(d.preview)d.preview[key]=input.value});wrap.append(input);fields.append(wrap);
+   }
+   c.append(fields,el("p","muted","Ellenőrizd, hogy a saját kiegészítéseid ne tartalmazzanak jelszót vagy más fölösleges bizalmas adatot. A letöltött fájl személyes adatokat tartalmazhat."));
+   c.append(this.button("Levél szövegének másolása",()=>this.copyFault()),this.button("Szerkeszthető szöveg letöltése (.txt)",()=>this.downloadFault()),this.button("Levéltervezet letöltése (.eml)",()=>this.downloadFaultEml()),this.button("Levélkezelő megnyitása",()=>this.openFaultMail()));
+  }
+  const link=this.link("Hivatalos Telekom online hibabejelentés","https://www.telekom.hu/lakossagi/ugyintezes/problemam-van");link.target="_blank";link.rel="noopener noreferrer";c.append(link);
+  return c;
+ }
+ validFault(){
+  const p=this._fault?.preview;
+  if(!p||!/^[-A-Za-z0-9.!#$%&'*+/=?^_`{|}~]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(p.recipient)||/[\x00-\x1f\x7f]/.test(p.recipient+p.subject)||p.recipient.length>254||p.subject.length>160||p.body.length>100000){
+   if(this._fault){this._fault.message="Ellenőrizd a címzettet, a tárgyat és a levél hosszát.";this.render()}return null;
+  }return p;
+ }
+ async copyFault(){
+  const p=this.validFault();if(!p||!window.confirm("Másolod az ellenőrzött tervezetet a vágólapra? A szöveg személyes adatokat is tartalmazhat."))return;
+  try{
+   await navigator.clipboard.writeText("Tárgy: "+p.subject+"\n\n"+p.body);
+   if(this._fault)this._fault.message="A tervezet másolva. Illeszd be a saját levélkezelődbe.";
+  }catch(_err){if(this._fault)this._fault.message="A vágólap nem érhető el. Jelöld ki és másold kézzel a tervezetet, vagy töltsd le a fájlt."}
+  if(this._fault)this.render();
+ }
+ downloadFault(){
+  const p=this.validFault();if(!p||!window.confirm("Letöltöd az ellenőrzött tervezetet? A fájl személyes adatokat is tartalmazhat."))return;
+  const url=URL.createObjectURL(new Blob(["Címzett: "+p.recipient+"\nTárgy: "+p.subject+"\n\n"+p.body],{type:"text/plain;charset=utf-8"}));
+  try{const a=el("a");a.href=url;a.download="telekom-hibabejelentes.txt";a.click()}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}
+ }
+ downloadFaultEml(){
+  const p=this.validFault();if(!p||!window.confirm("Letöltöd az ellenőrzött, még el nem küldött levéltervezetet? A fájl személyes adatokat is tartalmazhat."))return;
+  // RFC 2047 UTF-8 encoded words (never split a code point), RFC 2045 body.
+  const encoder=new TextEncoder();
+  const base64=bytes=>{let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(binary)};
+  const words=[];let chunk="",length=0;
+  for(const cp of p.subject){
+   const size=encoder.encode(cp).length;
+   if(length+size>42){words.push("=?UTF-8?B?"+base64(encoder.encode(chunk))+"?=");chunk="";length=0}
+   chunk+=cp;length+=size;
+  }
+  if(chunk)words.push("=?UTF-8?B?"+base64(encoder.encode(chunk))+"?=");
+  const body=base64(encoder.encode(p.body.replace(/\r\n|\r|\n/g,"\r\n"))).match(/.{1,76}/g)||[];
+  const eml=["X-Unsent: 1","To: "+p.recipient,"Subject: "+words.join("\r\n "),"MIME-Version: 1.0",
+   "Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","",...body,""].join("\r\n");
+  const url=URL.createObjectURL(new Blob([eml],{type:"message/rfc822"}));
+  try{const a=el("a");a.href=url;a.download="telekom-hibabejelentes.eml";a.click()}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}
+ }
+ openFaultMail(){
+  const p=this.validFault();if(!p||!window.confirm("Megnyitod a levélkezelőt a megadott címzettel? A levél szövegét másold át az előnézetből; a küldést neked kell jóváhagynod."))return;
+  // No report body, subject or contact information in the mailto URL.
+  const a=el("a");a.href="mailto:"+encodeURIComponent(p.recipient).replace("%40","@");a.click();
+ }
  render(){
   const scroll=this.scrollTop;
-  const style=el("style",null,CSS);const main=el("main");
+  const style=el("style",null,CSS+"\n.fault{max-width:900px;margin:auto}.offer-card{max-width:620px;margin:8vh auto;padding:24px;box-shadow:0 6px 24px #0003}.fault-fields{display:grid;gap:12px;margin:15px 0}.fault-fields label{display:grid;gap:6px}.fault-fields input,.fault-fields textarea{font:inherit;color:var(--primary-text-color);background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#aaa);border-radius:8px;padding:10px;box-sizing:border-box;width:100%}.fault-fields textarea{min-height:320px;resize:vertical}.fault-check{display:flex;align-items:center;gap:8px;margin:15px 0}.fault button,.fault .button{margin:5px}");
+  const main=el("main");
+  if(this._fault){main.append(this.faultPanel());this.shadowRoot.replaceChildren(style,main);return}
+  if(this._offer){main.append(this.offerPanel());this.shadowRoot.replaceChildren(style,main);return}
   const header=el("header","header");const heading=el("div","heading");const titles=el("div");
   if(customElements.get("ha-menu-button")){const menu=el("ha-menu-button");menu.hass=this.hass;menu.narrow=this.narrow;heading.append(menu)}
   else if(this.narrow||this.hass?.dockedSidebar==="always_hidden"){const menu=this.button("☰",()=>this.dispatchEvent(new CustomEvent("hass-toggle-menu",{bubbles:true,composed:true})));menu.setAttribute("aria-label","Oldalsáv megnyitása");heading.append(menu)}
@@ -175,6 +312,7 @@ class TelekomPanel extends HTMLElement{
   for(const key of PRIORITY){const item=entry.entities.find(i=>i.key===key&&i.available&&["sensor","binary_sensor"].includes(i.domain));if(!item||count>=6)continue;const box=el("div","kpi");box.append(el("span",null,item.name),el("strong",null,fmt(item.value,item.unit)));kpis.append(box);count++}
   if(count)hero.append(kpis);if(entry.device_id)hero.append(this.link("Eszköz adatlapja →","/config/devices/device/"+encodeURIComponent(entry.device_id)));
   hero.append(this.button("Diagnosztikai napló letöltése",()=>this.downloadSupport(entry)));
+  hero.append(this.button("Telekom hibabejelentés",()=>this.openFault(entry),"primary"));
   main.append(hero);
   if(this._message)main.append(el("div","action-message",this._message));
   const sections=el("div","grid");

@@ -18,6 +18,7 @@ LOCAL = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
 PATHS = ("/", "/2.0/gui/", "/2.0/gui/login/")
 SCRIPT = "/2.0/gui/login/js/config-login.js"
 CABLE_SCRIPT = "/2.0/gui/js/config.js?f4f2db829c4cd1c4"
+_CABLE_ASSET = re.compile(r"/2\.0/gui/js/config\.js(?:\?[a-fA-F0-9]{8,64})?\Z")
 SRP_SCRIPT = "/js/srp-min.js"
 CABLE_HASH = "3a093dc8cbe9ad939661de213984949e95f1c41fa0fefb9dc088ff2e7396b07f"
 MAX_BODY = 262144
@@ -50,6 +51,7 @@ class Evidence:
     srp: bool = False
     fingerprint: str | None = None
     failure: str | None = None
+    responded: bool | None = None
 
     @property
     def conflict(self):
@@ -80,6 +82,7 @@ class Page(HTMLParser):
         self.models = set()
         self.csrf = False
         self.srp_asset = False
+        self.cable_scripts = []
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
@@ -91,8 +94,14 @@ class Page(HTMLParser):
                 self.models.update(explicit(values.get("content") or ""))
             if name == "csrftoken" and values.get("content"):
                 self.csrf = True
-        if tag == "script" and (values.get("src") or "").split("?")[0] in (SRP_SCRIPT, "js/srp-min.js"):
-            self.srp_asset = True
+        if tag == "script":
+            src=values.get("src") or ""
+            if src.split("?")[0] in (SRP_SCRIPT, "js/srp-min.js"):
+                self.srp_asset=True
+            if len(self.cable_scripts)<4 and len(src)<=128 and (
+               src.startswith("/2.0/gui/js/config.js") or src.startswith("js/config.js")
+               or src.startswith("../js/config.js")):
+                self.cable_scripts.append(src)
 
     def handle_endtag(self, tag):
         if tag == "title":
@@ -109,6 +118,23 @@ def public_page(body):
     p = Page()
     p.feed(body.decode("utf-8", "replace") if isinstance(body, bytes) else body)
     return p
+
+
+def cable_assets(page,path):
+    """Canonical native config.js only, with optional hex cache-buster."""
+    result=[]
+    for src in page.cable_scripts:
+        if src.startswith("/2.0/gui/js/config.js"):
+            candidate=src
+        elif path=="/2.0/gui/" and src.startswith("js/config.js"):
+            candidate="/2.0/gui/"+src
+        elif path=="/2.0/gui/login/" and src.startswith("../js/config.js"):
+            candidate="/2.0/gui/"+src[3:]
+        else:
+            continue
+        if _CABLE_ASSET.fullmatch(candidate) and candidate not in result:
+            result.append(candidate)
+    return result
 
 
 def script_model(body):
@@ -143,13 +169,17 @@ def discover_pin(host):
         raise ProbeError("HTTPS certificate unavailable",classify(err)) from None
 
 
-def read_public(host, port, path, deadline, pin=None):
-    if not private_ipv4(host) or port not in (80, 443) or path not in (*PATHS, SCRIPT, CABLE_SCRIPT, SRP_SCRIPT):
+def read_public(host, port, path, deadline, pin=None, *, source_address=None):
+    cable_asset=port==443 and isinstance(path,str) and _CABLE_ASSET.fullmatch(path)
+    if not private_ipv4(host) or port not in (80,443) or (path not in (*PATHS,SCRIPT,SRP_SCRIPT) and not cable_asset):
         raise ProbeError("Unsupported public query")
     seconds = min(1.5, deadline - monotonic())
     if seconds <= 0:
         raise ProbeError("Public probe deadline","timeout")
-    conn = HTTPSConnection(host, port, timeout=seconds, context=_context()) if port == 443 else HTTPConnection(host, port, timeout=seconds)
+    if source_address is not None and not private_ipv4(source_address):
+        raise ProbeError("Private IPv4 source required")
+    bind = {"source_address":(source_address,0)} if source_address is not None else {}
+    conn = HTTPSConnection(host, port, timeout=seconds, context=_context(), **bind) if port == 443 else HTTPConnection(host, port, timeout=seconds, **bind)
     try:
         conn.connect()
         if port == 443:
@@ -178,22 +208,31 @@ def read_public(host, port, path, deadline, pin=None):
         conn.close()
 
 
-def probe(host):
+def probe(host, *, source_address=None, ports=(443,80), deadline=None):
     """Scan only one explicitly supplied private host, known paths, no credentials."""
     if not private_ipv4(host):
         raise ProbeError("Private IPv4 required")
-    deadline = monotonic() + 8
+    if source_address is not None and not private_ipv4(source_address):
+        raise ProbeError("Private IPv4 source required")
+    if not isinstance(ports,tuple) or not ports or len(ports)>2 or any(port not in (80,443) for port in ports):
+        raise ProbeError("Unsupported public ports")
+    local_deadline = monotonic() + 8
+    deadline = local_deadline if deadline is None else min(deadline,local_deadline)
+    def read(target,port,path,until,pin=None):
+        if source_address is None:return read_public(target,port,path,until,pin)
+        return read_public(target,port,path,until,pin,source_address=source_address)
     found = set()
     srp = False
     pin = None
     responded=False
     failures=set()
-    for port in (443, 80):
+    cable_checked=set()
+    for port in ports:
         for path in PATHS:
             if monotonic() >= deadline:
                 break
             try:
-                body, observed = read_public(host, port, path, deadline, pin if port == 443 else None)
+                body, observed = read(host, port, path, deadline, pin if port == 443 else None)
                 responded=True
                 if observed:
                     pin = observed
@@ -210,22 +249,32 @@ def probe(host):
                             srp=True
                         else:
                             try:
-                                script,_=read_public(host,port,SRP_SCRIPT,deadline,pin)
+                                script,_=read(host,port,SRP_SCRIPT,deadline,pin)
                                 lower=(script or b"").lower()
                                 if b"ac6bdb" in lower and b"aff73" in lower and b"sha256" in lower:
                                     srp=True
                             except PinChanged:raise
                             except ProbeError:pass
-                if port == 443 and path=="/2.0/gui/" and b"Sagemcom" in body and b"js/config.js?f4f2db829c4cd1c4" in body:
-                    try:
-                        script, _ = read_public(host, port, CABLE_SCRIPT, deadline, pin)
-                        if script and sha256(script).hexdigest() == CABLE_HASH:
-                            found.add("sagemcom_fast3896")
-                    except PinChanged:raise
-                    except ProbeError:pass
+                if port==443 and pin and b"sagemcom" in body.lower():
+                    assets=cable_assets(page,path)
+                    # Preserve the older exact literal marker even if not in
+                    # a script tag. Hash identity is still mandatory.
+                    if path=="/2.0/gui/" and b"js/config.js?f4f2db829c4cd1c4" in body and CABLE_SCRIPT not in assets:
+                        assets.append(CABLE_SCRIPT)
+                    for asset in assets:
+                        if asset in cable_checked or len(cable_checked)>=2 or monotonic()>=deadline:
+                            continue
+                        cable_checked.add(asset)
+                        try:
+                            script,_=read(host,port,asset,deadline,pin)
+                            if script and sha256(script).hexdigest()==CABLE_HASH:
+                                found.add("sagemcom_fast3896")
+                                break
+                        except PinChanged:raise
+                        except ProbeError:pass
                 if b"config-login.js" in body and b"Sagemcom" in body:
                     try:
-                        script, _ = read_public(host, port, SCRIPT, deadline, pin if port==443 else None)
+                        script, _ = read(host, port, SCRIPT, deadline, pin if port==443 else None)
                         candidates = script_model(script)
                         found.update(candidates.intersection({"sagemcom_fast3896"} if port==443 else {"sagemcom_fast5670","sagemcom_fast5655v2"}))
                     except PinChanged:raise
@@ -241,7 +290,7 @@ def probe(host):
         # Conflicting protocol evidence is not a candidate.
         raise ProbeError("Conflicting modem interface")
     failure=next(iter(failures)) if not responded and len(failures)==1 else "connection" if not responded and failures else None
-    return Evidence(frozenset(found), srp, pin, failure)
+    return Evidence(frozenset(found), srp, pin, failure, responded)
 
 
 def first_use_pin(host, observed=None):

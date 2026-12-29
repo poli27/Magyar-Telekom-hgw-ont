@@ -3,10 +3,12 @@
     "step": {
       "user": {
         "title": "Magyar Telekom gateway and ONT",
-        "description": "Find the modem's local management interface or enter its IP address manually.",
+        "description": "Choose quick search, full search on one of your local subnets, a password-free check of one address, or manual IP entry.",
         "menu_options": {
-          "search": "Find HGW/ONT",
-          "manual": "Enter IP manually"
+          "search": "Quick HGW/ONT search",
+          "manual": "Enter IP manually",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
         }
       },
       "reauth_confirm": {
@@ -36,7 +38,7 @@
       },
       "choose_model": {
         "title": "Select modem model",
-        "description": "The public local interface did not uniquely identify the model. Select the exact model from its label; no login has been attempted. On failure, find “HGW support code=” under HA System → Logs and copy that line to the developer.",
+        "description": "The public local interface did not uniquely identify the model. Select the exact model from its label; no login has been attempted. On failure, find “HGW support code=” under HA System → Logs and copy that line to the developer. If the management interface did not respond, avoid blind attempts: go back to Check modem reachability.",
         "data": {
           "modem_model": "Modem model (automatic)"
         }
@@ -50,7 +52,7 @@
       },
       "manual": {
         "title": "Magyar Telekom gateway and ONT",
-        "description": "Enter the modem's local IP address and admin password. The model is detected where supported; otherwise select the exact model from its label. On failure, find “HGW support code=” under HA System → Logs and copy that line to the developer.",
+        "description": "Enter the modem's local IP address and admin password. The model is detected where supported; otherwise select the exact model from its label. On failure, find “HGW support code=” under HA System → Logs and copy that line to the developer. If the modem is unreachable, go back to Check modem reachability. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
         "data": {
           "host": "Modem local IPv4 address",
           "username": "Admin username",
@@ -59,10 +61,12 @@
       },
       "discovery_empty": {
         "title": "No reachable HGW/ONT found",
-        "description": "Search checks only the local gateway and known management IPs for supported modems. In PPPoE/bridge mode the modem may not be reachable from HA. Enter the modem's IP manually or try again.",
+        "description": "Quick search checks known management addresses. No result does not prove that no modem is present. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
         "menu_options": {
           "manual": "Enter IP manually",
-          "search": "Search again"
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
         }
       },
       "discovery_results": {
@@ -79,10 +83,203 @@
           "username": "Admin username",
           "password": "Admin password"
         }
+      },
+      "customer_contact": {
+        "title": "Optional Telekom customer contact",
+        "description": "The modem connection succeeded. To skip, leave the consent checkbox off. Details are stored only in local Home Assistant storage and may appear in its backups. They are only used in a fault-report preview you explicitly request, never sent automatically or added to developer diagnostics.",
+        "data": {
+          "save_customer_contact": "Allow local storage",
+          "mt_id": "MT customer ID",
+          "name": "Name",
+          "address": "Installation address",
+          "phone": "Callback phone (optional)",
+          "email": "Email (optional)"
+        }
+      },
+      "full_search": {
+        "title": "Full local network search – approval",
+        "description": "Choose an enabled, directly attached private IPv4 subnet of Home Assistant. For larger networks, only the /24 slice containing HA's own IP is checked (up to 254 addresses), once, for up to 60 seconds. Only the native management ports 443/80 and known public modem pages are checked, with no passwords. Start only on your own or authorized network. No internet scan or configuration change.",
+        "data": {
+          "subnet": "Local subnet",
+          "confirm_scan": "Approve this one-time search on my authorized local network"
+        }
+      },
+      "full_search_unavailable": {
+        "title": "Full search currently unavailable",
+        "description": "There is no eligible enabled local subnet, the network changed, or another scan is running. Unknown and external networks are not checked. Enter the IP manually or try again later.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "full_empty": {
+        "title": "No supported modem found",
+        "description": "Checked {checked}/{total} addresses. The modem may be on another subnet or inaccessible from HA (for example optical PPPoE passthrough or cable bridge mode). Try manual IP entry. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "full_empty_timeout": {
+        "title": "Search time expired",
+        "description": "Within the 60-second limit, {checked}/{total} addresses were checked and no supported modem responded. This does not prove that no modem is present. Try quick search or manual IP. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "full_results": {
+        "title": "Found HGW/ONT devices",
+        "description": "Checked {checked}/{total} addresses; {count} possible modem interfaces responded. Select your modem; exact model and device identity are verified after login.",
+        "data": {
+          "discovery_host": "Modem management interface"
+        }
+      },
+      "full_partial_results": {
+        "title": "Partial search results",
+        "description": "The time limit was reached; Checked {checked}/{total} addresses; {count} possible modem interfaces responded. Select your modem; exact model and device identity are verified after login.",
+        "data": {
+          "discovery_host": "Modem management interface"
+        }
+      },
+      "reachability": {
+        "title": "Check modem reachability – no password",
+        "description": "Enter one authorized private IPv4 management address (depending on model, e.g. 192.168.1.1, 192.168.1.254, 192.168.100.1). Only known public HTTP/HTTPS modem pages on ports 80/443 are checked once, within 12 seconds. No password, DNS, other ports or configuration changes. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "data": {
+          "host": "Modem private IPv4 management address",
+          "confirm_probe": "Approve this password-free check of one authorized local address"
+        }
+      },
+      "reachability_found": {
+        "title": "Modem management interface responded",
+        "description": "{host}: preliminary public model hint: {model}. Exact model and device identity are verified only after separate login. If it is not already configured, continue setup; no password was sent.",
+        "menu_options": {
+          "reachability_continue": "Continue modem setup",
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "reachability_responded": {
+        "title": "HTTP/HTTPS responded, but no supported model signature",
+        "description": "{host}: an HTTP/HTTPS response was received on a management port, but no supported model was recognized. It may be another device or different firmware. No login occurred. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "reachability_timeout": {
+        "title": "Management interface timed out",
+        "description": "{host}: the bounded probe timed out ({code}). This does not prove the device is absent. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "reachability_refused": {
+        "title": "Management connection refused",
+        "description": "{host}: the target refused the connection ({code}); the management port might not be reachable. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "reachability_unreachable": {
+        "title": "Management address unreachable from HA",
+        "description": "{host}: a network/host reachability error occurred ({code}). Check routing to the physical WAN management network. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "reachability_connection": {
+        "title": "Management connection failed",
+        "description": "{host}: mixed or inconclusive connection failures ({code}); the exact cause could not be verified. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "reachability_tls": {
+        "title": "HTTPS/TLS check failed",
+        "description": "{host}: the HTTPS check failed ({code}); do not send a password. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "reachability_certificate_changed": {
+        "title": "TLS certificate changed",
+        "description": "{host}: the identity changed during the check ({code}); do not send a password. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "reachability_conflict": {
+        "title": "Conflicting modem identity hints",
+        "description": "{host}: conflicting public model evidence ({code}); no login occurred. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "reachability_invalid": {
+        "title": "Invalid management address",
+        "description": "Only one RFC1918 private IPv4 address can be checked ({code}). With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "reachability_busy": {
+        "title": "Another address check is running",
+        "description": "Another check is in progress ({code}); try again later. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
+      },
+      "reachability_unknown": {
+        "title": "Management interface check inconclusive",
+        "description": "{host}: no conclusive verified response ({code}). No login occurred. With optical ONT PPPoE passthrough or cable HGW bridge mode, the physical WAN interface of your router may need a separate private management IP, a targeted route/return path or source NAT. The modem and internal LAN subnets must differ. Check reachability from HA; never expose management ports to the internet. See the README guide.",
+        "menu_options": {
+          "manual": "Enter IP manually",
+          "search": "Quick search",
+          "full_search": "Full local network search",
+          "reachability": "Check modem reachability"
+        }
       }
     },
     "error": {
-      "cannot_connect": "Could not reach or verify the modem. (HGW-104/111).",
+      "cannot_connect": "Could not reach or verify the modem. (HGW-104/111). Try Check modem reachability with the actual management address; for optical PPPoE passthrough or cable bridge check the router's separate physical WAN management network.",
       "invalid_auth": "Invalid administrator credentials. (HGW-107).",
       "wrong_model": "The modem does not match the detected or selected model. (HGW-108).",
       "wrong_device": "This is not the originally configured device. (HGW-109).",
@@ -90,23 +287,30 @@
       "model_unknown": "Automatic model detection was inconclusive; select the model from its label.",
       "isolation_required": "Confirm the correct modem address and isolated network.",
       "confirm_required": "Approval required.",
-      "connection_timeout": "The modem did not respond in time (HGW-101).",
-      "connection_refused": "The modem refused the connection (HGW-102).",
-      "connection_unreachable": "The modem is unreachable on this network (HGW-103).",
-      "tls_error": "The modem TLS connection or certificate could not be verified (HGW-105)."
+      "connection_timeout": "The modem did not respond in time (HGW-101). Try Check modem reachability with the actual management address; for optical PPPoE passthrough or cable bridge check the router's separate physical WAN management network.",
+      "connection_refused": "The modem refused the connection (HGW-102). Try Check modem reachability with the actual management address; for optical PPPoE passthrough or cable bridge check the router's separate physical WAN management network.",
+      "connection_unreachable": "The modem is unreachable on this network (HGW-103). Try Check modem reachability with the actual management address; for optical PPPoE passthrough or cable bridge check the router's separate physical WAN management network.",
+      "tls_error": "The modem TLS connection or certificate could not be verified (HGW-105). Try Check modem reachability; do not disable certificate verification.",
+      "invalid_customer_contact": "Invalid contact details. Check the fields, or skip storage.",
+      "customer_storage_failed": "Local storage failed. Try again or skip this step.",
+      "full_subnet_invalid": "The selected subnet is not authorized or is no longer available.",
+      "private_address_required": "Enter one private IPv4 management address; URLs, subnets, ports and public IPs are not allowed."
     },
     "abort": {
       "already_configured": "This modem or IP is already configured. Remove the old entry first.",
-      "cannot_connect": "Could not verify the modem. (HGW-104/111).",
+      "cannot_connect": "Could not verify the modem. (HGW-104/111). Try Check modem reachability with the actual management address; for optical PPPoE passthrough or cable bridge check the router's separate physical WAN management network.",
       "invalid_auth": "Invalid administrator credentials. (HGW-107).",
       "wrong_model": "Different modem model. (HGW-108).",
       "wrong_device": "Different device identity. (HGW-109).",
       "certificate_changed": "Certificate changed. (HGW-106).",
       "unique_id_mismatch": "Different device identity.",
-      "connection_timeout": "The modem did not respond in time (HGW-101).",
-      "connection_refused": "The modem refused the connection (HGW-102).",
-      "connection_unreachable": "The modem is unreachable on this network (HGW-103).",
-      "tls_error": "The modem TLS connection or certificate could not be verified (HGW-105)."
+      "connection_timeout": "The modem did not respond in time (HGW-101). Try Check modem reachability with the actual management address; for optical PPPoE passthrough or cable bridge check the router's separate physical WAN management network.",
+      "connection_refused": "The modem refused the connection (HGW-102). Try Check modem reachability with the actual management address; for optical PPPoE passthrough or cable bridge check the router's separate physical WAN management network.",
+      "connection_unreachable": "The modem is unreachable on this network (HGW-103). Try Check modem reachability with the actual management address; for optical PPPoE passthrough or cable bridge check the router's separate physical WAN management network.",
+      "tls_error": "The modem TLS connection or certificate could not be verified (HGW-105). Try Check modem reachability; do not disable certificate verification."
+    },
+    "progress": {
+      "full_scanning": "Searching the chosen local subnet for modems, up to 60 seconds…"
     }
   },
   "options": {
@@ -1393,7 +1597,7 @@
       "sagemcom_fast5655v2__dmz_invalid": "Invalid destination. Only another private IPv4 host on the local subnet is allowed."
     },
     "abort": {
-      "sagemcom_fast3896__wifi_router_only": "Wi-Fi settings are available only in verified router mode. Nothing changed in bridge mode.",
+      "sagemcom_fast3896__wifi_router_only": "Wi-Fi settings are available only in positively verified router mode. Nothing changes in bridge or unknown mode.",
       "sagemcom_fast3896__wifi_ssid_applied": "The modem confirmed the new network name.",
       "sagemcom_fast3896__wifi_password_acknowledged": "The modem acknowledged the password change. Verify connectivity with your new password.",
       "sagemcom_fast3896__wifi_uncertain": "Unable to confirm the result. Check the modem or new Wi-Fi settings; do not retry automatically.",

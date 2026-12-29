@@ -7,7 +7,7 @@ from __future__ import annotations
 import re,ipaddress,asyncio
 from hmac import compare_digest
 from nat_control import NatError,parse_xmo,valid_rule,valid_dmz,overlap
-from nat_data import PORT_MAPPINGS as NAT, BRIDGE_PROFILE, DMZ, mode_value
+from nat_data import PORT_MAPPINGS as NAT, BRIDGE_PROFILE, DMZ, combined_mode
 from network_data import NETWORK_PATHS
 from api import SagemcomError
 
@@ -59,7 +59,8 @@ async def identity(client):
     if fields.get(INFO+"ModelName")!="FAST3896_MAGYAR" or fields.get(INFO+"ModelNumber")!="FAST3896" or fields.get(MODE)!="GW" or fields.get(BRIDGE_PROFILE)!="routed" or not isinstance(serial,str) or not re.fullmatch(r"[A-Za-z0-9_-]{4,80}",serial):
         raise SagemcomError("Verified routed FAST3896 identity required")
     legacy=await optional(client,LEGACY)
-    if mode_value(legacy)=="bridge":raise SagemcomError("Bridge mode active")
+    if combined_mode(legacy,fields.get(BRIDGE_PROFILE))!="router":
+        raise SagemcomError("Verified routed mode required")
     mac=mac_value(await optional(client,MAC_FALLBACK))
     if not mac:raise SagemcomError("Verified cable modem MAC required")
     return {"serial":serial.lower(),"cm_mac":mac}
