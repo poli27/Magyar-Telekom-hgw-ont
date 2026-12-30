@@ -1,0 +1,136 @@
+name: "Hibabejelentés"
+description: "Telekom HGW/ONT integráció hibája – kötelező adatok és hibanapló."
+title: "[Hiba]: "
+body:
+  - type: "markdown"
+    attributes:
+      value: "A hibabejelentések nyilvánosak. Kérjük, ellenőrizd a meglévő hibajegyeket, és lehetőség szerint próbáld ki a [legfrissebb kiadást](https://github.com/poli27/Magyar-Telekom-hgw-ont/releases/latest). Soha ne küldj jelszót, hozzáférési tokent, sorozatszámot, MAC-címet, nyilvános IP-címet vagy más személyes adatot. Csak az integrációhoz tartozó, anonimizált naplórészletet csatold."
+  - type: "dropdown"
+    id: "model"
+    attributes:
+      label: "Modem / ONT típusa"
+      description: "A készülék matricáján vagy kezelőfelületén szereplő típus."
+      options:
+        - "Sagemcom F@st 3896"
+        - "Technicolor FGA2233"
+        - "KAON CG3000"
+        - "Sagemcom F@st 5670 MT"
+        - "KAON CG3006"
+        - "KAON PG2380G Tuning Box"
+        - "KAON PG2390G Home Box"
+        - "Sagemcom F@st 5655v2 AC"
+        - "Vantiva FGA2235MAG"
+        - "Technicolor CGA4336DTH1"
+        - "Egyéb (a pontos típust írd le a hiba leírásában)"
+    validations:
+      required: true
+  - type: "input"
+    id: "firmware"
+    attributes:
+      label: "Modem firmware-verziója"
+      description: "A modem saját adminfelületéről (ha nem elérhető, írd le, miért)."
+      placeholder: "Példa: MT-MD6-t1"
+    validations:
+      required: true
+  - type: "input"
+    id: "integration-version"
+    attributes:
+      label: "Telekom HGW/ONT integráció verziója"
+      placeholder: "Példa: 0.1.4"
+    validations:
+      required: true
+  - type: "input"
+    id: "ha-version"
+    attributes:
+      label: "Home Assistant Core verziója"
+      placeholder: "Példa: 2026.12.4"
+    validations:
+      required: true
+  - type: "dropdown"
+    id: "installation"
+    attributes:
+      label: "Telepítési mód"
+      options:
+        - "HACS / Marketplace"
+        - "Kézi telepítés (custom_components)"
+        - "Egyéb / nem ismert"
+    validations:
+      required: true
+  - type: "dropdown"
+    id: "network-mode"
+    attributes:
+      label: "Modem hálózati üzemmódja"
+      options:
+        - "Router mód"
+        - "Bridge / passthrough mód"
+        - "Saját router a HGW mögött (router mód)"
+        - "Nem tudom"
+    validations:
+      required: true
+  - type: "textarea"
+    id: "network-topology"
+    attributes:
+      label: "Hálózati elrendezés"
+      description: "A HA közvetlenül a modemhez vagy saját routerhez kapcsolódik? Azonos vagy eltérő alhálózat? VLAN, VPN? Ne írj nyilvános IP-t, konkrét helyi címet vagy azonosítót."
+      placeholder: "Példa: HA saját router mögött, eltérő alhálózatban; a modem webfelülete elérhető."
+    validations:
+      required: true
+      min_length: 12
+  - type: "dropdown"
+    id: "web-login"
+    attributes:
+      label: "Sikerül belépni a modem saját webes adminfelületére?"
+      description: "Ugyanazokkal a belépési adatokkal, mint az integrációban. Az adatokat ne add meg itt."
+      options:
+        - "Igen"
+        - "Nem"
+        - "A felület nem érhető el"
+        - "Nem teszteltem"
+    validations:
+      required: true
+  - type: "textarea"
+    id: "reproduction"
+    attributes:
+      label: "Hiba leírása és reprodukálása"
+      description: "Írd le a lépéseket, mikor jelentkezik, megismételhető-e, és mi az elvárt működés."
+      placeholder: "1. ...\n2. ...\nElvárt működés: ...\nTényleges működés: ..."
+    validations:
+      required: true
+      min_length: 25
+  - type: "input"
+    id: "error-code"
+    attributes:
+      label: "Pontos hibaüzenet vagy hibakód"
+      description: "Ha nincs hibakód, add meg a felületen látható pontos üzenetet, vagy írd be: nincs hibakód."
+      placeholder: "Példa: HGW-107 – Érvénytelen admin hozzáférés"
+    validations:
+      required: true
+  - type: "upload"
+    id: "diagnostic-log"
+    attributes:
+      label: "Anonimizált hibanapló (kötelező csatolmány)"
+      description: "HA: Beállítások → Rendszer → Naplók. Másold ki csak a telekom_hgw_ont integráció hibához tartozó sorait egy .txt vagy .log fájlba, vagy csatold az integráció anonimizált diagnosztikai .json exportját. Ha egyáltalán nincs naplóbejegyzés, .txt fájlban írd le a hiba időpontját, a pontos hibaüzenetet és hogy nem keletkezett napló. Ne tölts fel teljes rendszerlogot vagy biztonsági mentést!"
+    validations:
+      required: true
+      accept: ".txt,.log,.json"
+  - type: "upload"
+    id: "screenshots"
+    attributes:
+      label: "Képernyőkép (ha releváns)"
+      description: "A jelenséget bemutató, kitakart érzékeny adatokat nem tartalmazó kép."
+    validations:
+      required: false
+      accept: ".png,.jpg,.jpeg,.webp"
+  - type: "checkboxes"
+    id: "checklist"
+    attributes:
+      label: "Beküldés előtti ellenőrzőlista"
+      options:
+        - label: "Átnéztem a meglévő hibajegyeket, és nincs ugyanez a probléma bejelentve."
+          required: true
+        - label: "A legfrissebb kiadást kipróbáltam, vagy a leírásban szerepel, miért nem tudtam."
+          required: true
+        - label: "Megadtam a fenti adatokat, csatoltam a releváns naplót (vagy dokumentáltam, ha nem keletkezett)."
+          required: true
+        - label: "Ellenőriztem, hogy sem a szövegben, sem a csatolmányokban nincs jelszó, token, személyes vagy eszközazonosító adat."
+          required: true
