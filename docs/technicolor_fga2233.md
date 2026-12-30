@@ -2,7 +2,7 @@
 
 # Technicolor FGA2233 – Telekom optikai ONT 0.1.3
 
-**Verzió:** 0.1.3 · **Típus:** GPON · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
+**Közös kiadás:** 0.1.4 · **Típus:** GPON · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
 
 Optikai és hálózati adatok, fő- és vendég-Wi-Fi, Band Steering, újraindítás és gyári visszaállítás.
 
@@ -25,6 +25,15 @@ Az integráció nem teszi HA-entitásba a Wi-Fi, PPPoE vagy modem adminisztráto
 A labor ONT optikai jel nélkül is kezelhető. HA és ONT között elérhetőség szükséges: a PC külön Ethernet csatlakozásán elérhető IP nem automatikusan érhető el a HA gépről. Közös hálózathoz csatlakoztatás előtt ügyelj az ONT DHCP-szerverére és a már meglévő router IP-címének ütközésére.
 
 Teszt: `python3 tests/test_ont.py` (szintetikus SRP szerveroldali ellenőrző teszt, HTML-mintaadatok, irányonkénti számlálók, hiányzó GPON értékek, jelszómezők kizárása).
+
+## Fizikai laborvizsgálat, 2026-12-30 (új jelölt)
+
+FGA2233MAG, HW GCNT-R, firmware **19.5.1031-4361010-20230802150847**, optika nélkül, PON NoSignal és WAN Disabled. Az anonim SRP-család felismerés nem pontos modellazonosítás; a hitelesített eszközazonosító ellenőrzése külön szükséges.
+
+- A 2,4 GHz fő SSID/jelszó/titkosítás és rádió, 5 GHz független SSID/jelszó, valamint mindkét vendégprofil módosítása és helyreállítása fizikailag visszaolvasással igazolt. A 5 GHz titkosítás módosításakor WPS 0→1 változás történt, az aktív steering melletti 5 GHz rádió kikapcsolása pedig letiltotta a steeringet. Ezeket a jelölt konzervatívan tiltja: 5 GHz független titkosítás nem írható, aktív/unknown steering mellett 5 GHz rádió nem írható. A 2,4 GHz titkosítás csak az ellenőrzött WPA2 és vegyes WPA2/WPA3 módokra korlátozott.
+- Újraindítás: POST válasz kapcsolatvesztés miatt bizonytalan, de üzemidő 1162 → 50 s és User Initiated ok, azonos modem/pin igazolt. Gyári reset: próba SSID eltűnt, gyári címke SSID visszaállt, uptime 91 s, Factory Reset ok. A pin megváltozott; közvetlen fizikai azonosítás után új bizalmi rögzítés történt. Nem automatikus pin-csere.
+- Natív ping 3/3, átlag 1 ms; trace egy ugrás, hostname és error code 0; a jelölt API fizikai újrapróbája is sikeres. A hostname nem bizonyítja a cél numerikus IP-egyezését. Kizárólag privát IPv4 célra, explicit művelet, korlátozott darabszám/méret/ugrás, véges várakozás, nincs automatikus ismétlés vagy új felületi gomb. A teljes HA-életciklus nem igazolt.
+- A fizikai teszt a v0.1.3 Wi-Fi kontrollmódszereit használta külön Ethernet kötésű és egyszeri hitelesített munkamenetben; ismételt belépések HTTP 503-at okoztak. Nem állítunk minden HA per-call műveletre zavartalan teljesítést. Az elveszett írás-válasz után nincs automatikus újrapróba. ISP-jelszint, WAN sebesség és IPv6 mérések nem igazoltak.
 
 ## 0.1.1 – vezérlés
 

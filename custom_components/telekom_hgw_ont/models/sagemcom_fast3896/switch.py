@@ -11,7 +11,7 @@ from . import Fast3896ConfigEntry
 from .entity import Fast3896Entity
 from .network_data import as_bool, router_mode
 from ...support_log import record, classify
-from .api import SagemcomError
+from .api import SagemcomError, VERIFIED_CONTROL_FIRMWARE
 
 DESCRIPTIONS = (
     (SwitchEntityDescription(key="wifi24_control", name="Wi-Fi 2,4 GHz", icon="mdi:wifi"), "wifi24_enable"),
@@ -69,7 +69,7 @@ class WifiSwitch(Fast3896Entity, SwitchEntity):
     @property
     def available(self):
         net = (self.coordinator.data or {}).get("network") or {}
-        return super().available and router_mode(net) and as_bool(net.get(self._band)) is not None
+        return super().available and (self.coordinator.data or {}).get("software_version")==VERIFIED_CONTROL_FIRMWARE and (self.coordinator.data or {}).get("main_control_steering") is False and router_mode(net) and as_bool(net.get(self._band)) is not None
 
     @property
     def is_on(self):

@@ -61,7 +61,8 @@ def entity(e,key,domain="sensor",name="Sample",other=False,hidden=False,entityid
         name=name,original_name=None,device_id="device"+e.entry_id)
 def state(val,**attrs):return types.SimpleNamespace(state=val,attributes=attrs)
 def hass(entries):
-    return types.SimpleNamespace(data={},http=types.SimpleNamespace(async_register_static_paths=AsyncMock()),
+    async def executor(fn,*args):return await asyncio.to_thread(fn,*args)
+    return types.SimpleNamespace(data={},async_add_executor_job=executor,http=types.SimpleNamespace(async_register_static_paths=AsyncMock()),
         config_entries=types.SimpleNamespace(async_entries=lambda domain:[e for e in entries if e.domain==domain]),
         registry={},states={})
 

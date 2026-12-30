@@ -3,6 +3,7 @@ import asyncio
 import importlib
 from pathlib import Path
 import sys
+import threading
 import types
 import unittest
 from unittest.mock import patch, AsyncMock, MagicMock
@@ -194,6 +195,100 @@ class FlowTests(unittest.IsolatedAsyncioTestCase):
             r=await f.async_step_reauth_confirm(INPUT)
         self.assertEqual(r["type"],"update")
 
+class NonblockingImportsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cold_sagemcom_auth_imports_use_executor_and_session_uses_loop(self):
+        loop_thread = threading.get_ident()
+        imports = []
+        session = object()
+        async def executor(fn, *args):
+            return await asyncio.to_thread(fn, *args)
+        async def device_info():
+            self.assertEqual(threading.get_ident(), loop_thread)
+            return {"ModelName":"FAST3896_MAGYAR","ModelNumber":"FAST3896","SerialNumber":"synthetic001"}
+        def client_factory(actual_session, host, user, password, fingerprint):
+            self.assertEqual(threading.get_ident(), loop_thread)
+            self.assertIs(actual_session, session)
+            self.assertEqual((host, user, password, fingerprint),(HOST,"admin","DummySecret",PIN))
+            return types.SimpleNamespace(async_get_device_info=device_info)
+        def resolve_adapter(model, name):
+            self.assertNotEqual(threading.get_ident(), loop_thread)
+            imports.append(("adapter",model,name))
+            return types.SimpleNamespace(Fast3896Client=client_factory,SagemcomAuthError=ValueError,SagemcomError=RuntimeError)
+        def get_session(hass):
+            self.assertEqual(threading.get_ident(), loop_thread)
+            return session
+        def resolve_helper(name):
+            self.assertNotEqual(threading.get_ident(), loop_thread)
+            imports.append(("helper",name))
+            return types.SimpleNamespace(async_get_clientsession=get_session)
+        hass=types.SimpleNamespace(async_add_executor_job=executor)
+        with patch.object(auth,"adapter",side_effect=resolve_adapter),patch.object(auth,"import_module",side_effect=resolve_helper):
+            result=await auth.authenticate(hass,"sagemcom_fast3896",HOST,"admin","DummySecret",PIN)
+        self.assertEqual(result.identifier,"synthetic001")
+        self.assertEqual(imports,[("adapter","sagemcom_fast3896","api"),("helper","homeassistant.helpers.aiohttp_client")])
+
+    async def test_dashboard_and_optional_cleanup_imports_use_executor(self):
+        loop_thread = threading.get_ident()
+        imports = []
+        lifecycle = []
+        async def executor(fn,*args):
+            return await asyncio.to_thread(fn,*args)
+        async def setup(hass,e):
+            self.assertEqual(threading.get_ident(),loop_thread)
+            lifecycle.append("setup")
+            return True
+        async def unload(hass,e):
+            self.assertEqual(threading.get_ident(),loop_thread)
+            lifecycle.append("unload")
+            return True
+        async def add(hass,e):
+            self.assertEqual(threading.get_ident(),loop_thread)
+            lifecycle.append("panel_add")
+        def remove(hass,e):
+            self.assertEqual(threading.get_ident(),loop_thread)
+            lifecycle.append("panel_remove")
+        async def purge(hass,identifier):
+            self.assertEqual(threading.get_ident(),loop_thread)
+            lifecycle.append("purge")
+        handler=types.SimpleNamespace(async_setup_entry=setup,async_unload_entry=unload)
+        def resolve_runtime(model):
+            self.assertNotEqual(threading.get_ident(),loop_thread)
+            imports.append(("runtime",model))
+            return handler
+        def resolve_adapter(model):
+            self.assertNotEqual(threading.get_ident(),loop_thread)
+            imports.append(("adapter",model))
+            return handler
+        def resolve_optional(name):
+            self.assertNotEqual(threading.get_ident(),loop_thread)
+            imports.append(("optional",name))
+            if name==pkg+".dashboard":
+                return types.SimpleNamespace(async_add_entry=add,async_remove_entry=remove)
+            self.assertEqual(name,pkg+".fault_report")
+            return types.SimpleNamespace(purge_contact=purge)
+        e=entry("kaon_pg2390g")
+        hass=new_flow().hass
+        hass.async_add_executor_job=executor
+        with patch.object(core,"load_runtime",side_effect=resolve_runtime),patch.object(core,"adapter",side_effect=resolve_adapter),patch.object(core,"import_module",side_effect=resolve_optional):
+            self.assertTrue(await core.async_setup_entry(hass,e))
+            self.assertTrue(await core.async_unload_entry(hass,e))
+            await core.async_remove_entry(hass,e)
+        self.assertEqual(lifecycle,["setup","panel_add","unload","panel_remove","purge"])
+        self.assertEqual(imports,[("runtime","kaon_pg2390g"),("optional",pkg+".dashboard"),("adapter","kaon_pg2390g"),("optional",pkg+".dashboard"),("optional",pkg+".fault_report")])
+
+    async def test_optional_module_import_failure_does_not_break_monitoring_or_unload(self):
+        handler=types.SimpleNamespace(async_setup_entry=AsyncMock(return_value=True),async_unload_entry=AsyncMock(return_value=True))
+        hass=new_flow().hass
+        e=entry("kaon_pg2390g")
+        with patch.object(core,"load_runtime",return_value=handler),patch.object(core,"adapter",return_value=handler),patch.object(core,"import_module",side_effect=ImportError("synthetic")), self.assertLogs(core.__name__,level="WARNING") as log:
+            self.assertTrue(await core.async_setup_entry(hass,e))
+            self.assertTrue(await core.async_unload_entry(hass,e))
+            await core.async_remove_entry(hass,e)
+        self.assertEqual(len(log.output),3)
+        handler.async_setup_entry.assert_awaited_once_with(hass,e)
+        handler.async_unload_entry.assert_awaited_once_with(hass,e)
+
+
 class DispatchTests(unittest.IsolatedAsyncioTestCase):
     async def test_setup_unload_per_entry(self):
         a,b=entry("kaon_pg2380g"),entry("technicolor_fga2233",identifier="another001",host="192.168.10.2")
@@ -288,6 +383,35 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(d.candidate_hosts(self.adapters(("192.168.1.254",24)),excluded=["192.168.1.1"]),())
         self.assertEqual(d.candidate_hosts(self.adapters(("192.168.1.6",24),enabled=False)),())
         self.assertEqual(d.candidate_hosts(self.adapters(("192.168.1.2",30)),[("eth0","192.168.1.3")]),("192.168.1.1",))
+    def test_unique_source_and_conservative_fallback(self):
+        d=importlib.import_module(pkg+".discovery")
+        a=self.adapters(("192.168.1.5",24))
+        b={"name":"wlan0","enabled":True,"ipv4":[{"address":"192.168.0.5","network_prefix":24}]}
+        bound=d.candidate_bindings(a+[b],[("eth0","192.168.1.1")])
+        self.assertEqual(next(iter(bound.items())),("192.168.1.1","192.168.1.5"))
+        self.assertEqual(bound["192.168.0.1"],"192.168.0.5")
+        self.assertEqual(bound["192.168.100.1"],"192.168.1.5")
+        overlap={"name":"wlan0","enabled":True,"ipv4":[{"address":"192.168.1.6","network_prefix":24}]}
+        self.assertEqual(d.candidate_bindings(a+[overlap],[("eth0","192.168.1.1")]),{})
+        self.assertEqual(d.candidate_bindings(self.adapters(("192.168.1.5",24),("192.168.1.6",24)),[("eth0","192.168.1.1")]),{})
+        self.assertEqual(d.candidate_bindings(a,[("wrong","192.168.1.1")]),{"192.168.1.1":"192.168.1.5","192.168.1.254":"192.168.1.5"})
+
+    async def test_quick_strict_positive_and_family(self):
+        d=importlib.import_module(pkg+".discovery")
+        m=types.ModuleType("homeassistant.components")
+        m.network=types.SimpleNamespace(async_get_adapters=AsyncMock(return_value=self.adapters(("192.168.10.5",24))))
+        replies={"192.168.10.254":probe.Evidence(frozenset({"kaon_pg2380g"}),False,None),
+                 "192.168.0.1":probe.Evidence(frozenset({"unsupported"}),False,PIN),
+                 "192.168.1.1":probe.Evidence(frozenset(),True,PIN),
+                 "192.168.100.1":probe.Evidence(frozenset({"kaon_pg2390g"}),True,PIN),
+                 "192.168.0.254":probe.Evidence(frozenset({"sagemcom_fast5670"}),False,None),
+                 "192.168.1.254":probe.Evidence(frozenset({"kaon_pg2390g"}),False,"not-pin")}
+        with patch.dict(sys.modules,{"homeassistant.components":m}),patch.object(d,"local_routes",return_value=[("eth0","192.168.10.254")]),patch.object(d,"probe",side_effect=lambda host,source_address:replies[host]) as native:
+            found=await d.discover(new_flow().hass)
+        self.assertEqual(list(found),["192.168.1.1","192.168.0.254"])
+        self.assertIsNone(found["192.168.1.1"].model);self.assertTrue(found["192.168.1.1"].srp)
+        self.assertTrue(all(call.kwargs=={"source_address":"192.168.10.5"} for call in native.call_args_list))
+
     def test_kernel_route_parser(self):
         d=importlib.import_module(pkg+".discovery")
         from tempfile import TemporaryDirectory
@@ -299,7 +423,8 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         d=importlib.import_module(pkg+".discovery")
         network=types.SimpleNamespace(async_get_adapters=AsyncMock(return_value=self.adapters(("192.168.10.5",24))))
         components=types.ModuleType("homeassistant.components");components.network=network
-        def public(host):
+        def public(host,*,source_address):
+            self.assertEqual(source_address,"192.168.10.5")
             if host=="192.168.1.1":return probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN)
             if host=="192.168.1.254":return probe.Evidence(frozenset(),True,PIN)
             if host=="192.168.0.1":return probe.Evidence(frozenset({"kaon_pg2380g","kaon_pg2390g"}),False,PIN)
@@ -368,7 +493,7 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         async def executor(fn,*args):
             if fn is d.local_routes:return [("eth0","192.168.10.254")]
             try:await asyncio.sleep(60)
-            finally:cancelled.append(args[0])
+            finally:cancelled.append(fn.args[0])
         h=new_flow().hass;h.async_add_executor_job=executor
         with patch.dict(sys.modules,{"homeassistant.components":components}),patch.object(d,"PROBE_TIMEOUT",0.01):
             r=await asyncio.wait_for(d.discover(h),timeout=1)
@@ -497,6 +622,12 @@ class FullDiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(d.local_subnets([self.adapt("a","10.1.3.5",1)]),{})
         self.assertEqual(d.local_subnets([self.adapt("a","192.168.4.0",24)]),{})
 
+    def test_gateway_first_only_in_selected_scope(self):
+        d=self._d();metadata=[self.adapt("e","10.0.5.19",24)]
+        _,baseline=d.scoped_targets(metadata,"10.0.5.0/24",{"10.0.5.1"})
+        _,ordered=d.scoped_targets(metadata,"10.0.5.0/24",{"10.0.5.1"},[("e","10.0.5.254"),("wrong","10.0.5.220"),("e","10.0.5.1"),("e","192.168.100.1")])
+        self.assertEqual(ordered[0],"10.0.5.254");self.assertEqual(set(ordered),set(baseline));self.assertEqual(ordered[1:],baseline[:-1])
+
     def test_reachability_source_bound_and_allowed_ports_only(self):
         d=self._d();from unittest.mock import call
         with patch.object(d.socket,"socket") as sock:
@@ -551,7 +682,8 @@ class FullDiscoveryTests(unittest.IsolatedAsyncioTestCase):
     async def test_full_scan_concurrency_exclusion_and_progress(self):
         d=self._d();h=new_flow().hass;metadata=[self.adapt("e","10.0.5.19",24)]
         running=0;peak=0;seen=[];progress=[]
-        async def executor(fn,host,selected,deadline):
+        async def executor(fn,host=None,selected=None,deadline=None):
+            if fn is d.local_routes:return [("e","10.0.5.254")]
             nonlocal running,peak
             self.assertIs(fn,d._check_host)
             self.assertEqual(selected.source,"10.0.5.19")
@@ -570,12 +702,13 @@ class FullDiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(list(result.matches),["10.0.5.22","10.0.5.23"])
         self.assertLessEqual(peak,d.WORKERS);self.assertEqual(len(seen),len(set(seen)))
         self.assertNotIn("10.0.5.19",seen);self.assertNotIn("10.0.5.1",seen)
-        self.assertEqual(progress[-1],1);self.assertLessEqual(len(progress),22)
+        self.assertEqual(progress[-1],1);self.assertLessEqual(len(progress),22);self.assertEqual(seen[0],"10.0.5.254")
 
     async def test_timeout_partial_and_second_scan_busy(self):
         d=self._d();h=new_flow().hass;metadata=[self.adapt("e","10.0.5.19",24)]
         gate=asyncio.Event();seen=[];cancelled=[]
-        async def executor(fn,host,selected,deadline):
+        async def executor(fn,host=None,selected=None,deadline=None):
+            if fn is d.local_routes:return []
             seen.append(host)
             if host=="10.0.5.1":return probe.Evidence(frozenset({"kaon_pg2380g"}),False,PIN)
             gate.set()

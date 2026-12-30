@@ -21,7 +21,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .api import Fast3896Client, SagemcomAuthError, SagemcomConnectionError, SagemcomError
+from .api import Fast3896Client, SagemcomAuthError, SagemcomConnectionError, SagemcomError, VERIFIED_CONTROL_FIRMWARE
 from .tls_discovery import discover_fingerprint, normalize_fingerprint, FingerprintDiscoveryError
 from .nat_control import NatError,valid_rule,valid_dmz,summarize
 from .network_data import valid_local_host, router_mode, wifi_profile_valid
@@ -85,8 +85,9 @@ class Fast3896OptionsFlow(OptionsFlow):
         choices=["polling"]
         coordinator=self._coordinator()
         if coordinator is not None and coordinator.last_update_success and router_mode((coordinator.data or {}).get("network") or {}):
-            choices.extend(["wifi24_ssid","wifi24_password","wifi24_security","wifi5_ssid","wifi5_password","wifi5_security","band_steering"])
-        choices.append("factory_reset")
+            if (coordinator.data or {}).get("software_version")==VERIFIED_CONTROL_FIRMWARE:
+                choices.extend(["band_steering","factory_reset"])
+                if (coordinator.data or {}).get("main_control_steering") is False:choices.extend(["wifi24_ssid","wifi24_security","wifi5_ssid","wifi5_security"])
         data=self._data()
         if data.get("port_forward_available"):choices.append("port_forward")
         if data.get("dmz_writable"):choices.append("dmz")
@@ -111,6 +112,8 @@ class Fast3896OptionsFlow(OptionsFlow):
         network = (getattr(coordinator, "data", None) or {}).get("network") or {}
         if coordinator is None or not coordinator.last_update_success or not router_mode(network):
             return self.async_abort(reason="wifi_router_only")
+        if field=="password" or (coordinator.data or {}).get("software_version")!=VERIFIED_CONTROL_FIRMWARE or (coordinator.data or {}).get("main_control_steering") is not False:
+            return self.async_abort(reason="wifi_unavailable")
         errors = {}
         if user_input is not None:
             value = user_input.get("new_value")
@@ -153,7 +156,7 @@ class Fast3896OptionsFlow(OptionsFlow):
 
     async def async_step_factory_reset(self, user_input=None):
         coordinator = getattr(self.config_entry, "runtime_data", None)
-        if coordinator is None or not coordinator.last_update_success:
+        if coordinator is None or not coordinator.last_update_success or (coordinator.data or {}).get("software_version")!=VERIFIED_CONTROL_FIRMWARE or not router_mode((coordinator.data or {}).get("network") or {}):
             return self.async_abort(reason="factory_unavailable")
         errors = {}
         if user_input is not None:

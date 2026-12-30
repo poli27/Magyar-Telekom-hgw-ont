@@ -32,9 +32,9 @@ if __name__=="__main__":unittest.main()
 
 class TestWrites(unittest.TestCase):
  def setUp(self):
-  self.c=api.KaonClient("192.168.10.1","admin","MockPassphrase","a"*64)
+  self.c=api.KaonClient("192.168.10.1","admin","MockPassphrase","a"*64,expected_id="serialtest")
   self.common={"ModelName":"Kaon PG2390G"}
-  self.dash={"Wan":{"isBridge":False},"Wifi":{}}
+  self.dash={"Wan":{"isBridge":False},"Wifi":{},"RouterStatus":{"SoftwareVersion":"1.0.6"}}
   self.data={api.MAIN[0]:{"SSID":"Mock","Password":"SampleWifi123","ModeEnabled":"WPA2-WPA3-Personal","ModesAvailable":{"WPA2-Personal":1,"WPA3-Personal":1,"WPA2-WPA3-Personal":1,"WPA3-Personal-Compatibility":0},"Enable":1},
              api.MAIN[1]:{"SSID":"Mock5","Password":"SampleWifi123","ModeEnabled":"WPA2-WPA3-Personal","ModesAvailable":{"WPA2-Personal":1,"WPA3-Personal":1,"WPA2-WPA3-Personal":1},"Enable":1},
              api.STEER:{"Enabled":0},api.DMZ:{"Enable":0,"DestIP":""},api.NAT:[],api.LAN4:{"IPAddress":"192.168.10.1","SubnetMask":"255.255.255.0"}}
@@ -48,8 +48,8 @@ class TestWrites(unittest.TestCase):
   def http(method,path,payload):
    self.data[path].update(payload)
   with patch.object(api,"WIFI_FIELDS",frozenset({"SSID","Password","ModeEnabled","Enable"})),patch.object(self.c,"_login"),patch.object(self.c,"close"),patch.object(self.c,"_identify",return_value=(self.common,self.dash)),patch.object(self.c,"_get",side_effect=lambda p:self.data[p]),patch.object(self.c,"_http",side_effect=http) as called,patch.object(api.time,"sleep"):
-   self.assertTrue(self.c.change_wifi(0,"security","WPA3-Personal"))
-   called.assert_called_once_with("PATCH",api.MAIN[0],{"ModeEnabled":"WPA3-Personal"})
+   self.assertTrue(self.c.change_wifi(0,"security","WPA2-Personal"))
+   called.assert_called_once_with("PATCH",api.MAIN[0],{"ModeEnabled":"WPA2-Personal"})
    self.assertEqual(self.data[api.MAIN[0]]["Password"],"SampleWifi123")
    with self.assertRaises(api.FormUnavailable):self.c.change_wifi(0,"security","WPA3-Personal-Compatibility")
  def test_profile_failure_uncertain(self):
@@ -89,38 +89,31 @@ class TestWrites(unittest.TestCase):
 
  def test_steering_enable_and_disable_exact(self):
   def http(method,path,payload):self.data[path].update(payload)
-  with patch.object(self.c,"_login"),patch.object(self.c,"close"),patch.object(self.c,"_identify",return_value=(self.common,self.dash)),patch.object(self.c,"_get",side_effect=lambda p:self.data[p]),patch.object(self.c,"_http",side_effect=http) as called:
+  with patch.object(api,"STEERING_VERIFIED",True),patch.object(self.c,"_login"),patch.object(self.c,"close"),patch.object(self.c,"_identify",return_value=(self.common,self.dash)),patch.object(self.c,"_get",side_effect=lambda p:self.data[p]),patch.object(self.c,"_http",side_effect=http) as called:
    self.assertTrue(self.c.change_wifi(0,"steering",True))
    self.assertEqual(called.call_args.args,("PATCH",api.STEER,{"Enabled":1,"Encryption":"WPA2-WPA3-Personal"}))
    self.assertTrue(self.c.change_wifi(0,"steering",False))
    self.assertEqual(called.call_args.args,("PATCH",api.STEER,{"Enabled":0}))
  def test_steering_no_ack_readback_no_retry(self):
   # Simulate accepted PATCH followed by a frozen or unchanged readback.
-  with patch.object(self.c,"_login"),patch.object(self.c,"close"),patch.object(self.c,"_identify",return_value=(self.common,self.dash)),patch.object(self.c,"_get",side_effect=lambda p:self.data[p]),patch.object(self.c,"_http",return_value=None) as called,patch.object(api.time,"sleep"):
+  with patch.object(api,"STEERING_VERIFIED",True),patch.object(self.c,"_login"),patch.object(self.c,"close"),patch.object(self.c,"_identify",return_value=(self.common,self.dash)),patch.object(self.c,"_get",side_effect=lambda p:self.data[p]),patch.object(self.c,"_http",return_value=None) as called,patch.object(api.time,"sleep"):
    with self.assertRaises(api.MutationUncertain):self.c.change_wifi(0,"steering",True)
    called.assert_called_once()
 
- def test_active_steering_independent_fields_and_alias(self):
-  self.data[api.STEER]={"Enabled":1,"SSID":"SharedMock","Password":"SampleWifi123","Encryption":"WPA2-WPA3-Personal","Encryption_options":{"WPA2-WPA3-Personal":1,"WPA3-Personal":1}}
-  for p in api.MAIN:
-   self.data[p]["ModeEnabled"]="WPA2-WPA3-Personal";self.data[p]["ModesAvailable"]={"WPA2-WPA3-Personal":1,"WPA3-Personal":1}
-  for p in api.GUEST:self.data[p]={"SSID":"Guest","Password":"SyntheticGuest123","ModeEnabled":"WPA2-WPA3-Personal","Enable":0}
+ def test_active_steering_and_unverified_firmware_blocked(self):
+  self.data[api.STEER]["Enabled"]=1
+  with patch.object(self.c,"_login"),patch.object(self.c,"close"),patch.object(self.c,"_identify",return_value=(self.common,self.dash)),patch.object(self.c,"_get",side_effect=lambda p:self.data[p]),patch.object(self.c,"_http") as called:
+   for field,value in (("ssid","New"),("security","WPA2-Personal"),("password","SyntheticPassword"),("radio",False),("steering",False)):
+    with self.assertRaises(api.FormUnavailable):self.c.change_wifi(0,field,value)
+   self.data[api.STEER]["Enabled"]=0;self.dash["RouterStatus"]["SoftwareVersion"]="unknown"
+   with self.assertRaises(api.FormUnavailable):self.c.change_wifi(0,"ssid","New")
+   called.assert_not_called()
+ def test_other_band_change_is_uncertain_no_retry(self):
   def http(method,path,payload):
-   self.data[path].update(payload)
-   if path==api.MAIN[1]:
-    if "SSID" in payload:self.data[api.STEER]["SSID"]=payload["SSID"]
-    if "ModeEnabled" in payload:self.data[api.STEER]["Encryption"]=payload["ModeEnabled"]
-  with patch.object(self.c,"_login"),patch.object(self.c,"close"),patch.object(self.c,"_identify",return_value=(self.common,self.dash)),patch.object(self.c,"_get",side_effect=lambda p:self.data[p]),patch.object(self.c,"_http",side_effect=http) as called:
-   for i in (0,1):
-    self.assertTrue(self.c.change_wifi(i,"ssid","MockIndependent"+str(i)))
-    self.assertEqual(called.call_args.args,("PATCH",api.MAIN[i],{"SSID":"MockIndependent"+str(i)}))
-    self.assertTrue(self.c.change_wifi(i,"security","WPA3-Personal"))
-    self.assertEqual(called.call_args.args,("PATCH",api.MAIN[i],{"ModeEnabled":"WPA3-Personal"}))
-    self.assertTrue(self.c.change_wifi(i,"security","WPA2-WPA3-Personal"))
-    with self.assertRaises(api.FormUnavailable):self.c.change_wifi(i,"password","NoActiveChange")
-   self.assertEqual(called.call_count,6)
-   self.assertEqual(self.data[api.STEER]["SSID"],"MockIndependent1")
-   self.assertEqual(self.data[api.STEER]["Enabled"],1)
+   self.data[path].update(payload);self.data[api.MAIN[1]]["SSID"]="Unexpected"
+  with patch.object(self.c,"_login"),patch.object(self.c,"close"),patch.object(self.c,"_identify",return_value=(self.common,self.dash)),patch.object(self.c,"_get",side_effect=lambda p:self.data[p]),patch.object(self.c,"_http",side_effect=http) as called,patch.object(api.time,"sleep"):
+   with self.assertRaises(api.MutationUncertain):self.c.change_wifi(0,"ssid","New")
+   called.assert_called_once()
  def test_experimental_radio_and_maintenance(self):
   def http(method,path,payload):self.data[path].update(payload)
   with patch.object(self.c,"_login"),patch.object(self.c,"close"),patch.object(self.c,"_identify",return_value=(self.common,self.dash)),patch.object(self.c,"_get",side_effect=lambda p:self.data[p]),patch.object(self.c,"_http",side_effect=http) as called:

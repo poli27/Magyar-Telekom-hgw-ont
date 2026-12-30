@@ -17,6 +17,7 @@ import threading
 import time
 from urllib.parse import urlencode
 from .parser import (parse_system, parse_gpon, parse_internet, parse_lan, parse_wifi, parse_diagnostics, parse_interfaces, parse_clients, _parse)
+from . import native_diagnostics as diag
 from .wifi_form import WIFI, GUEST, WifiForm, FormError, valid_payload, CSRF_RE, visible_key
 
 N = int("""AC6BDB41 324A9A9B F166DE5E 1389582F AF72B665 1987EE07 FC319294
@@ -41,7 +42,7 @@ _GUEST = GUEST
 GUEST_VERIFIED={0:{"radio","ssid","password","security"},1:{"radio","ssid","password","security"}}
 GUEST_SECURITY=("wpa2-psk","wpa2-wpa3-psk")
 _READ_PATHS = frozenset(("/",SYSTEM,RESET,CLIENTS,"/modals/gpon-info-modal.lp","/modals/internet-modal.lp",
-    "/modals/ethernet-modal.lp","/modals/diagnostics-connection-modal.lp","/modals/diagnostics-network-modal.lp",*WIFI,*_GUEST))
+    diag.PATH,"/modals/ethernet-modal.lp","/modals/diagnostics-connection-modal.lp","/modals/diagnostics-network-modal.lp",*WIFI,*_GUEST))
 
 
 class OntError(Exception):
@@ -171,7 +172,7 @@ class FGA2233Client:
         self._factory_reset_pending = False
         self._reboot_until = 0.0
 
-    def _request(self, method, path, form=None, *, status_codes=(200,)):
+    def _request(self, method, path, form=None, *, status_codes=(200,), diagnostic_deadline=None):
         if method not in ("GET","POST") or not path.startswith("/") or path.startswith("//") or "\r" in path or "\n" in path:
             raise OntError("Unsupported request")
         if method == "GET":
@@ -185,11 +186,16 @@ class FGA2233Client:
                 path=="/authenticate" and keys in ({"CSRFtoken","I","A"},{"CSRFtoken","M"})
                 or self._logged_in and path=="/" and keys=={"CSRFtoken","do_signout"} and form.get("do_signout")=="1"
                 or self._logged_in and path in (*WIFI,*GUEST) and valid_payload(form,path)
+                or self._logged_in and path==diag.PATH and diagnostic_deadline is not None and diag.valid_payload(form)
                 or self._logged_in and path==RESET and keys=={"action","CSRFtoken"} and form.get("action") in ("system_reset","system_reboot")
             )
             if not permitted:
                 raise OntError("Write request not allowed")
+        if path==diag.PATH and (not self._logged_in or diagnostic_deadline is None or diagnostic_deadline<=time.monotonic()):
+            raise OntError("Diagnostic session or deadline unavailable")
         conn = _PinnedHTTPSConnection(self.host, self.fingerprint)
+        if path==diag.PATH:
+            conn.timeout=min(12,diagnostic_deadline-time.monotonic())
         headers = {"Accept":"*/*", "Accept-Encoding":"identity", "X-Requested-With":"XMLHttpRequest",
                    "Origin":f"https://{self.host}", "Referer":f"https://{self.host}/",
                    "User-Agent":"Home Assistant ONT integration"}
@@ -219,7 +225,17 @@ class FGA2233Client:
                 if response.status in (401,403):
                     raise AuthenticationError("ONT rejected authentication")
                 raise OntError("ONT returned an unexpected HTTP status")
-            payload = response.read(_MAX_BODY+1)
+            if path==diag.PATH:
+                payload=bytearray()
+                while True:
+                    remaining=diagnostic_deadline-time.monotonic()
+                    if remaining<=0:raise OntError("Diagnostic deadline expired")
+                    if conn.sock is not None:conn.sock.settimeout(min(12,remaining))
+                    chunk=response.read1(min(4096,diag.MAX_BODY+1-len(payload)))
+                    if not chunk:break
+                    payload.extend(chunk)
+                    if len(payload)>diag.MAX_BODY:raise OntError("Diagnostic response too large")
+            else:payload = response.read(_MAX_BODY+1)
             if len(payload)>_MAX_BODY:
                 raise OntError("ONT returned an oversized response")
             return payload.decode("utf-8","replace")
@@ -315,9 +331,13 @@ class FGA2233Client:
             except (OntError, ValueError):
                 # Optional firmware pages may be absent. Never manufacture values.
                 continue
+        # On the verified firmware, independent 5GHz radio while steering
+        # active turns steering off and 5GHz security can change WPS.
+        data["wifi_5_security_options"]=[]
+        data["wifi_24_security_options"]=[m for m in data.get("wifi_24_security_options",[]) if m in ("wpa2-psk","wpa2-wpa3-psk")]
         if data.get("wifi_24_steering_enabled") is not False:
             data["wifi_5_profile_writable"]=False
-            data["wifi_5_security_options"]=[]
+            data["wifi_5_radio_writable"]=False
         for b,main,guest in ((0,"wifi_24","guest_24"),(1,"wifi_5","guest_5")):
             if data.get(main+"_radio_enabled") is not True:
                 data[guest+"_radio_writable"]=False
@@ -427,14 +447,14 @@ class FGA2233Client:
     def change_wifi(self,band,field,wanted):
         """One user-initiated setting change, fresh verified form and encrypted SAVE."""
         if isinstance(field,str) and field.startswith("guest_"):return self.change_guest_wifi(band,field.removeprefix("guest_"),wanted)
-        if type(band) is not int or band not in (0,1) or field not in ("radio","ssid","password","security","steering") or (field=="steering" and band!=0):
+        if type(band) is not int or band not in (0,1) or field not in ("radio","ssid","password","security","steering") or (field=="steering" and band!=0) or (field=="security" and (band==1 or wanted not in ("wpa2-psk","wpa2-wpa3-psk"))):
             raise FormUnavailable("Unsupported Wi-Fi setting")
         with self._lock:
             try:
                 self.login()
                 try:
                     self._check_system()
-                    if band==1 and field!="radio":
+                    if band==1:
                         first=WifiForm.parse(self._request("GET",WIFI[0]),WIFI[0])
                         if first.values.get("band_steer_enabled")!="0":
                             raise FormError()
@@ -460,6 +480,51 @@ class FGA2233Client:
                     raise MutationUncertain("ONT save may or may not have been applied; check fresh data, never auto-retry") from None
             finally:
                 self.logout()
+
+    def _run_native_diagnostic(self,action,target,count,size,confirmed):
+        """One explicit, bounded native POST; never retry and never run from poll."""
+        if confirmed is not True or not self.expected_serial or not self.expected_mac:
+            raise FormUnavailable("Explicit diagnostic confirmation and configured identity required")
+        try:body=diag.payload(action,target,count,size)
+        except diag.DiagnosticFormError:raise FormUnavailable("Unsupported diagnostic parameters") from None
+        if not self._lock.acquire(blocking=False):raise FormUnavailable("ONT is busy")
+        try:
+            self.login()
+            self._check_system()
+            deadline=time.monotonic()+diag.TIMEOUT
+            def get():return self._request("GET",diag.PATH,diagnostic_deadline=deadline)
+            try:
+                before=get()
+                if any(diag.parse_page(before,a,verify_controls=True).running for a in diag.FIELDS):
+                    raise FormUnavailable("Existing diagnostic still running")
+            except diag.DiagnosticFormError:
+                raise FormUnavailable("Verified diagnostic form unavailable") from None
+            body["CSRFtoken"]=self._csrf
+            try:
+                posted=diag.parse_page(self._request("POST",diag.PATH,body,diagnostic_deadline=deadline),action)
+                # Actual modem returns Ongoing with cleared current result table.
+                # No run ID was captured, so an immediate idle response cannot
+                # establish freshness. Refuse rather than reuse old results.
+                if (not posted.running or not posted.explicit_ongoing or posted.rows or posted.target_echo not in (None,target)
+                        or action=="PING" and posted.summary[:2]!=(0,0)):
+                    raise diag.DiagnosticFormError("Fresh diagnostic start not established")
+                while time.monotonic()+diag.POLL_INTERVAL<deadline:
+                    time.sleep(diag.POLL_INTERVAL)
+                    current=diag.parse_page(get(),action)
+                    if current.target_echo not in (None,target):raise diag.DiagnosticFormError("Diagnostic target changed")
+                    if not current.running:return diag.result(current,action,target,count)
+                raise diag.DiagnosticFormError("Diagnostic did not finish in time")
+            except (OntError,diag.DiagnosticFormError,ValueError):
+                raise MutationUncertain("Diagnostic result uncertain; do not retry automatically") from None
+        finally:
+            try:self.logout()
+            finally:self._lock.release()
+
+    def ping(self,target,*,count=3,size=56,confirmed=False):
+        return self._run_native_diagnostic("PING",target,count,size,confirmed)
+
+    def traceroute(self,target,*,max_hops=2,size=56,confirmed=False):
+        return self._run_native_diagnostic("TRACE",target,max_hops,size,confirmed)
 
     def system_action(self,action,confirmed=False):
         """Maintenance commands require explicit confirmation and a fresh live button."""

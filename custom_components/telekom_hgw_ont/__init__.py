@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from importlib import import_module
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -28,19 +29,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     record(hass,entry,"setup","success" if result else "not_applied")
     if result:
         try:
-            from .dashboard import async_add_entry
-            await async_add_entry(hass,entry)
+            dashboard=await hass.async_add_executor_job(import_module,f"{__package__}.dashboard")
+            await dashboard.async_add_entry(hass,entry)
         except Exception:
             _LOGGER.warning("Telekom sidebar setup failed; modem monitoring remains available")
     return result
 
 
 async def async_unload_entry(hass: HomeAssistant,entry: ConfigEntry) -> bool:
-    result=await adapter(entry_model(entry)).async_unload_entry(hass,entry)
+    selected=await hass.async_add_executor_job(adapter,entry_model(entry))
+    result=await selected.async_unload_entry(hass,entry)
     if result:
         try:
-            from .dashboard import async_remove_entry
-            async_remove_entry(hass,entry)
+            dashboard=await hass.async_add_executor_job(import_module,f"{__package__}.dashboard")
+            dashboard.async_remove_entry(hass,entry)
         except Exception:
             _LOGGER.warning("Telekom sidebar cleanup failed")
     return result
@@ -49,8 +51,8 @@ async def async_unload_entry(hass: HomeAssistant,entry: ConfigEntry) -> bool:
 async def async_remove_entry(hass: HomeAssistant,entry: ConfigEntry) -> None:
     clear(hass,entry)
     if entry.unique_id:
-        from .fault_report import purge_contact
         try:
-            await purge_contact(hass,entry.unique_id)
+            fault_report=await hass.async_add_executor_job(import_module,f"{__package__}.fault_report")
+            await fault_report.purge_contact(hass,entry.unique_id)
         except Exception:
             _LOGGER.warning("Optional customer contact removal failed")

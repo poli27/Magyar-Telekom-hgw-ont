@@ -7,7 +7,7 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from .api import MAINTENANCE,KaonClient, AuthenticationError, KaonError, MutationUncertain, FormUnavailable, discover_fingerprint, private_ipv4
+from .api import MAINTENANCE,VERIFIED_FIRMWARE,KaonClient, AuthenticationError, KaonError, MutationUncertain, FormUnavailable, discover_fingerprint, private_ipv4
 from .nat import NatError,valid_rule,valid_dmz,summarize
 from .const import DOMAIN, DEFAULT_HOST, DEFAULT_USERNAME, CONF_FINGERPRINT, CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, CONF_RESET_PENDING
 
@@ -41,8 +41,8 @@ class KaonOptionsFlow(OptionsFlow):
             if data.get("wifi_5_profile_writable") is True:choices.append("wifi_5")
             if data.get("wifi_24_guest_profile_writable") is True:choices.append("guest_24")
             if data.get("wifi_5_guest_profile_writable") is True:choices.append("guest_5")
-            if "system_reboot" in MAINTENANCE:choices.append("reboot")
-            if "system_reset" in MAINTENANCE:choices.append("factory_reset")
+            if data.get("firmware")==VERIFIED_FIRMWARE and "system_reboot" in MAINTENANCE:choices.append("reboot")
+            if data.get("firmware")==VERIFIED_FIRMWARE and "system_reset" in MAINTENANCE:choices.append("factory_reset")
             if self._data().get("port_forward_available") is True:choices.append("port_forward")
             if self._data().get("dmz_writable") is True:choices.append("dmz")
         return self.async_show_menu(step_id="init",menu_options=choices)

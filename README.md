@@ -6,6 +6,14 @@
 
 **Egy integráció, kilenc HGW- és ONT-típus.** Egyetlen telepítésből több külön modem is felvehető. A Home Assistant helyi hálózatán lekérdezi az adott eszköz saját natív kezelőfelületét; ahol igazolt, beállításokat is módosíthat. Független, magyar nyelvű közösségi projekt, nem hivatalos Telekom termék.
 
+## 0.1.4 – helyi felismerés és ellenőrzött vezérlések
+
+A gyorskeresés az igazolt helyi átjáróval kezd, egyértelmű helyi IPv4-forráshoz köti az anonim lekéréseket, és a pontos modelljelzés vagy az SRP-család mellett a TLS-tanúsítvány ujjlenyomatát is ellenőrzi (a két igazolt régi HTTP-modell kivételével). Az SRP-család nem pontos modemmodell. A teljes alhálózati keresés az adott, jóváhagyott helyi tartományban helyezi előre az átjárót; nincs tartománybővítés vagy jelszópróba. A Home Assistant háttérszálon tölti be a hitelesítéshez és az opcionális oldalsávhoz szükséges modulokat.
+
+A 2026-12-30-i, ISP-kapcsolat nélküli fizikai laborvizsgálat részletei: [FGA2233](docs/technicolor_fga2233.md), [F@st 3896](docs/sagemcom_fast3896.md), [PG2390G](docs/kaon_pg2390g.md). Ez nem igazolja az összes modell/firmware, a teljes futó HA-életciklus vagy az aktív szolgáltatói hálózat működését. Kérjük, a vezérléseket vezetékes kapcsolatról használd. A nem ellenőrzött vagy mellékhatással járó műveleteket a kiadás szigorúbban korlátozza: F3896 fő Wi-Fi jelszóírás, PG2390G steering-írás, FGA2233 5 GHz titkosítás, valamint az egyes aktív steering melletti független vezérlések letiltottak. A PG2390G és F3896 fő vezérlései a dokumentált firmware/router mód mellett működhetnek; az olvasási funkciók és entitásazonosítók megmaradnak.
+
+A három modellhez előkészített natív ping/traceroute útvonalak helyi, privát IPv4-célra, külön indításra korlátozott belső adapterfunkciók; nem jelennek meg új Home Assistant gombként vagy szolgáltatásként, nincs háttérmérés vagy automatikus ismétlés. A diagnosztikai és karbantartási parancs HTTP-válasza önmagában nem igazolja a tényleges eredményt. A CG3006 későbbi kiegészítő laboreredményei nem részei ennek a kiadásnak.
+
 ## Támogatott modemek
 
 | Modell | Hozzáférés | Főbb képességek |
@@ -16,7 +24,7 @@
 | [KAON CG3000](docs/kaon_cg3000.md) | DOCSIS 3.1 | DOCSIS diagnosztika, fő Wi-Fi, TCP/UDP porttovábbítás, DMZ, karbantartás |
 | [KAON CG3006](docs/kaon_cg3006.md) | DOCSIS 3.1 | DOCSIS diagnosztika, Wi-Fi profilok, Band Steering, karbantartás |
 | [KAON PG2380G Tuning Box](docs/kaon_pg2380g.md) | XGS-PON | Optikai adatok, háromsávos Wi-Fi és vendéghálózat, Band Steering, porttovábbítás, DMZ, karbantartás |
-| [KAON PG2390G](docs/kaon_pg2390g.md) | Optikai ONT | Optikai adatok, kétsávos Wi-Fi és vendéghálózat, Band Steering, porttovábbítás, DMZ; egyes műveletek kísérletiek |
+| [KAON PG2390G](docs/kaon_pg2390g.md) | Optikai ONT | Optikai adatok, kétsávos Wi-Fi és vendéghálózat, Band Steering, porttovábbítás, DMZ; firmware-specifikus írási korlátok |
 | [Sagemcom F@st 5670 MT](docs/sagemcom_fast5670.md) | Optikai ONT | Optikai adatok, Wi-Fi és vendéghálózat, TCP porttovábbítás, DMZ, karbantartás |
 | [Sagemcom F@st 5655v2 AC](docs/sagemcom_fast5655v2.md) | GPON | Optikai adatok, Wi-Fi és vendéghálózat, Band Steering, TCP/UDP porttovábbítás, DMZ |
 

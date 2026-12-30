@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+from hmac import compare_digest
 import json
 import random
 import sys
@@ -25,6 +26,9 @@ import aiohttp
 
 ENDPOINT = "/cgi/json-req"
 UINT_MAX = 4294967295
+VERIFIED_CONTROL_FIRMWARE = "FAST3896_MAGYAR_sw18.83.17.20i-2"
+VERIFIED_MAIN_MODES = ("WPA2_PERSONAL","WPA2_WPA3_PERSONAL")
+VERIFIED_STEERING = "Device/WiFi/BandSteering/Enable"
 LOG_XPATH = "Device/DeviceInfo/VendorLogFiles/VendorLogFile[@uid=1]"
 
 # Error descriptions that mean "wrong user or password".
@@ -423,6 +427,9 @@ class Fast3896Client:
                 except SagemcomError:
                     pass
                 # Additional routed-only controls; preserve existing bridge polling.
+                raw["main_control_steering"] = None
+                if router_mode(legacy,profile) and raw.get("Device/DeviceInfo/SoftwareVersion")==VERIFIED_CONTROL_FIRMWARE:
+                    raw["main_control_steering"]=await self._verified_steering_state()
                 raw["routed_controls"] = None
                 if raw.get("nat") is not None:
                     try:
@@ -458,6 +465,21 @@ class Fast3896Client:
             finally:
                 await self._logout()
 
+    async def _verified_control_identity(self):
+        """Native routed model and firmware verified by lab readback; no guess."""
+        if not isinstance(self._expected_id,str) or not self._expected_id:return False
+        info="Device/DeviceInfo/"
+        fields={k:await self._get_verified_optional(info+k) for k in ("ModelName","ModelNumber","SerialNumber","SoftwareVersion")}
+        serial=fields["SerialNumber"]
+        return (fields["ModelName"]=="FAST3896_MAGYAR" and fields["ModelNumber"]=="FAST3896"
+                and fields["SoftwareVersion"]==VERIFIED_CONTROL_FIRMWARE
+                and isinstance(serial,str) and compare_digest(serial.lower(),self._expected_id.lower()))
+
+    async def _verified_steering_state(self):
+        from network_data import STEERING_PATHS, steering_path, as_bool
+        flags={p:await self._get_verified_optional(p) for p in STEERING_PATHS}
+        return as_bool(flags[VERIFIED_STEERING]) if steering_path(flags)==VERIFIED_STEERING else None
+
     async def async_reboot(self) -> None:
         """One explicit software restart, through the pinned local transport."""
         if not self._worker:
@@ -465,6 +487,9 @@ class Fast3896Client:
         async with self._lock:
             await self._login()
             try:
+                from network_data import router_mode
+                if not router_mode(*(await self._read_network_mode())) or not await self._verified_control_identity():
+                    raise SagemcomError("Verified routed firmware and modem identity required")
                 acts = await self._post(
                     [{"id": 0, "method": "reboot", "xpath": "Device", "parameters": {"source": "GUI"}}]
                 )
@@ -479,7 +504,7 @@ class Fast3896Client:
             except SagemcomError:
                 await self._logout()
                 raise
-            if not acts or acts[0].get("error", {}).get("description") not in ("", "XMO_NO_ERR"):
+            if len(acts)!=1 or str(acts[0].get("id"))!="0" or acts[0].get("error", {}).get("description") != "XMO_NO_ERR":
                 await self._logout()
                 raise SagemcomError("A modem nem igazolta az újraindítási parancsot.")
             self._session_id = 0
@@ -499,15 +524,13 @@ class Fast3896Client:
             submitted = False
             try:
                 await self._login()
-                model = await self._get_optional("Device/DeviceInfo/ModelName")
-                number = await self._get_optional("Device/DeviceInfo/ModelNumber")
-                firmware = await self._get_optional("Device/DeviceInfo/SoftwareVersion")
-                if "3896" not in f"{model} {number}" or not str(firmware).upper().startswith("FAST3896_MAGYAR"):
+                from network_data import router_mode
+                if not router_mode(*(await self._read_network_mode())) or not await self._verified_control_identity():
                     return "unsupported"
                 submitted = True
                 acts = await self._post([{"id": 0, "method": "reinitialize", "xpath": "Device",
                                           "parameters": {"RestoreMode": "FACTORY"}}])
-                return "acknowledged" if acts and acts[0].get("error", {}).get("description") == "XMO_NO_ERR" else "uncertain"
+                return "acknowledged" if len(acts)==1 and str(acts[0].get("id"))=="0" and acts[0].get("error", {}).get("description") == "XMO_NO_ERR" else "uncertain"
             except Exception:
                 return "uncertain" if submitted else "unavailable"
             finally:
@@ -533,18 +556,17 @@ class Fast3896Client:
                 await self._login()
                 if not router_mode(*(await self._read_network_mode())):
                     return {"router": False}
-                caps = {"router": True}
+                if not await self._verified_control_identity():return {"router":False}
+                state=await self._verified_steering_state()
+                caps = {"router": True,"steering":state}
+                if state is not False:return caps
                 for band in ("wifi24", "wifi5"):
                     path = NETWORK_PATHS[band + "_security"]
                     mode = await self._get_optional(path)
-                    modes = security_options(await self._get_optional(path.rsplit("/", 1)[0] + "/ModesSupported"))
+                    modes = [m for m in security_options(await self._get_optional(path.rsplit("/", 1)[0] + "/ModesSupported")) if m in VERIFIED_MAIN_MODES]
                     if isinstance(mode, str):
                         caps[band + "_security"] = mode
                         caps[band + "_modes"] = modes
-                flags = {p: await self._get_optional(p) for p in STEERING_PATHS}
-                one = steering_path(flags)
-                if one:
-                    caps["steering"] = as_bool(flags[one])
                 return caps
             except Exception:
                 return {}
@@ -574,26 +596,26 @@ class Fast3896Client:
                 await self._login()
                 if not router_mode(*(await self._read_network_mode())):
                     return "bridge_mode"
+                if not await self._verified_control_identity():return "unavailable"
                 if field == "security":
+                    if await self._verified_steering_state() is not False:return "unavailable"
                     path = NETWORK_PATHS[band + "_security"]
-                    current = await self._get_optional(path)
+                    current = await self._get_verified_optional(path)
                     supported = security_options(await self._get_optional(path.rsplit("/", 1)[0] + "/ModesSupported"))
-                    if not isinstance(current, str) or value not in supported:
+                    if current not in VERIFIED_MAIN_MODES or value not in VERIFIED_MAIN_MODES or value not in supported:
                         return "unavailable"
                 else:
-                    flags = {p: await self._get_optional(p) for p in STEERING_PATHS}
-                    path = steering_path(flags)
-                    if not path:
-                        return "unavailable"
-                    current = as_bool(flags[path])
+                    path=VERIFIED_STEERING
+                    current=await self._verified_steering_state()
+                    if current is None:return "unavailable"
                 if current == value:
                     return "unchanged"
                 submitted = True
                 acts = await self._post([{"id": 0, "method": "setValue", "xpath": path, "parameters": {"value": value}}])
-                if not acts or acts[0].get("error", {}).get("description") != "XMO_NO_ERR":
+                if len(acts)!=1 or str(acts[0].get("id"))!="0" or acts[0].get("error", {}).get("description") != "XMO_NO_ERR":
                     return "uncertain"
                 await asyncio.sleep(.5)
-                back = await self._get_optional(path)
+                back = await self._get_verified_optional(path)
                 return "applied" if (as_bool(back) if field == "steering" else back) == value else "uncertain"
             except Exception:
                 return "uncertain" if submitted else "unavailable"
@@ -609,6 +631,9 @@ class Fast3896Client:
             from network_data import wifi_profile_valid, NETWORK_PATHS, router_mode, as_bool
         else:
             from .network_data import wifi_profile_valid, NETWORK_PATHS, router_mode, as_bool
+        # Firmware acknowledges key writes but the new credential was not
+        # physically association-tested. Never submit unverified key changes.
+        if field=="password":return "unavailable"
         if not wifi_profile_valid(band, field, value):
             return "invalid_value"
         if not self._worker:
@@ -629,7 +654,8 @@ class Fast3896Client:
             try:
                 if not router_mode(*(await self._read_network_mode())):
                     return "bridge_mode"
-                raw = await self._get_values([radio_path, ssid_path, security_path])
+                if not await self._verified_control_identity() or await self._verified_steering_state() is not False:return "unavailable"
+                raw = {p:await self._get_verified_optional(p) for p in (radio_path,ssid_path,security_path)}
                 if as_bool(raw.get(radio_path)) is None or not isinstance(raw.get(ssid_path), str) or not raw.get(ssid_path):
                     return "unavailable"
                 if field == "password" and str(raw.get(security_path, "")).upper().replace("-", "_") not in ("WPA2_PERSONAL", "WPA_WPA2_PERSONAL"):
@@ -645,12 +671,12 @@ class Fast3896Client:
                     return "rejected"
                 except Exception:
                     return "uncertain"
-                if not acts or acts[0].get("error", {}).get("description") != "XMO_NO_ERR":
+                if len(acts)!=1 or str(acts[0].get("id"))!="0" or acts[0].get("error", {}).get("description") != "XMO_NO_ERR":
                     return "rejected" if acts and acts[0].get("error", {}).get("description") else "uncertain"
                 if field == "ssid":
                     try:
                         await asyncio.sleep(0.5)
-                        if (await self._get_values([ssid_path])).get(ssid_path) != value:
+                        if await self._get_verified_optional(ssid_path) != value:
                             return "uncertain"
                     except Exception:
                         return "uncertain"
@@ -678,20 +704,66 @@ class Fast3896Client:
                 radio_path = NETWORK_PATHS[band]
                 if not router_mode(*(await self._read_network_mode())):
                     raise SagemcomError("Wi-Fi changes are allowed only in verified router mode")
-                raw = await self._get_values([radio_path])
-                state = as_bool(raw.get(radio_path))
+                if not await self._verified_control_identity() or await self._verified_steering_state() is not False:raise SagemcomError("Verified firmware, modem identity and steering-off state required")
+                state = as_bool(await self._get_verified_optional(radio_path))
                 if state is None:
                     raise SagemcomError("Radio state is unavailable")
                 if state == enabled:
                     return state
                 acts = await self._post([{"id": 0, "method": "setValue", "xpath": radio_path, "parameters": {"value": enabled}}])
-                if not acts or acts[0].get("error", {}).get("description") not in ("", "XMO_NO_ERR"):
+                if len(acts)!=1 or str(acts[0].get("id"))!="0" or acts[0].get("error", {}).get("description") != "XMO_NO_ERR":
                     raise SagemcomError("Modem rejected the Wi-Fi setting")
                 await asyncio.sleep(0.5)
-                return as_bool((await self._get_values([radio_path])).get(radio_path))
+                return as_bool(await self._get_verified_optional(radio_path))
             finally:
                 await self._logout()
 
+
+    async def async_native_diagnostic(self,kind,target,confirmed=False):
+        """One explicitly requested LAN ping/trace; trace events are ephemeral."""
+        if self._worker:
+            import native_diagnostics as diag
+        else:
+            from . import native_diagnostics as diag
+        if confirmed is not True or kind not in ("ping","traceRoute") or not diag.valid_target(target):return {"status":"unavailable"}
+        if not self._worker:
+            try:return await self._run_worker("native_diagnostic",profile_field=kind,profile_value=target,enabled=True)
+            except Exception:return {"status":"uncertain"}
+        from network_data import router_mode
+        from routed_control import lan_subnet
+        async with self._lock:
+            submitted=False;task=None;poll=None
+            self._capture_diagnostic_events=False;self._diagnostic_events=[]
+            try:
+                await self._login()
+                if not router_mode(*(await self._read_network_mode())) or not await self._verified_control_identity():return {"status":"unavailable"}
+                p=diag.params(kind,target,await self._get_verified_optional(diag.UID),lan_subnet(await self._get_verified_optional(diag.LAN)))
+                action={"id":0,"method":kind,"xpath":"Device","parameters":p}
+                if kind=="ping":
+                    submitted=True
+                    return diag.parse_ping(await self._post([action]),target)
+                self._capture_diagnostic_events=True
+                event_action={"id":0,"method":"getEvents"}
+                # Native UI opens separate long-poll before posting trace;
+                # _post allocates request IDs synchronously before first await.
+                poll=asyncio.create_task(self._post([event_action]))
+                await asyncio.sleep(.4)
+                submitted=True;action["event-id"]="1"
+                task=asyncio.create_task(self._post([action]))
+                async with asyncio.timeout(25):
+                    await poll
+                    poll=asyncio.create_task(self._post([event_action]))
+                    await poll
+                    rows=await task
+                return diag.parse_trace(rows,self._diagnostic_events,target)
+            except Exception:return {"status":"uncertain" if submitted else "unavailable"}
+            finally:
+                for pending in (task,poll):
+                    if pending is not None and not pending.done():pending.cancel()
+                await asyncio.gather(*(p for p in (task,poll) if p is not None),return_exceptions=True)
+                self._capture_diagnostic_events=False;self._diagnostic_events=[]
+                try:await self._logout()
+                except Exception:pass
 
     async def async_routed_control(self, payload):
         """One explicitly confirmed, identity-bound router-only mutation."""

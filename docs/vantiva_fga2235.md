@@ -2,7 +2,7 @@
 
 # Vantiva FGA2235MAG (Telekom Magenta Home Box) – Home Assistant 0.1.1
 
-**Verzió:** 0.1.1 · **Típus:** GPON · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
+**Közös kiadás:** 0.1.4 · **Típus:** GPON · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
 
 Optikai és hálózati adatok, két fő- és vendég-Wi-Fi, Band Steering.
 

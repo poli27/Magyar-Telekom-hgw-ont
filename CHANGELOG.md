@@ -1,5 +1,14 @@
 # Változásnapló
 
+## 0.1.4
+- A közös hitelesítési adapter és az opcionális oldalsáv/fault-report modulok betöltésének háttérszálra helyezése; a HA aszinkron életciklus a megfelelő eseményhurokban marad. Offline regresszió az importszál és az opcionális modulhiba kezelésére.
+- Gyorskeresés: első az igazolt helyi átjáró, egyértelmű forrás-IPv4 és szigorú pozitív modell/TLS-bizonyíték; ismeretlen vagy ütköző jelekből nem következtet modellt. SRP esetén csak a család azonosítható anonim módon. A teljes keresés az igazolt helyi tartományon belül az átjárót priorizálja, változatlan címszám-korláttal.
+- F@st 3896 (`FAST3896_MAGYAR_sw18.83.17.20i-2`, routed): fizikai natív rádió/SSID/WPA2↔vegyes és steering visszaolvasási bizonyíték. A független fővezérlések csak pontos firmware, modemazonosság, router mód és steering OFF mellett; a jelszóírási ACK nem RF-bizonyíték, ezért tiltott. A karbantartás pontos firmware-hez kötött; fizikai reboot és gyári reset igazolt.
+- PG2390G (`1.0.6`, router): mindkét főprofil natív kapcsolás/SSID/jelszó/titkosítás és egyenkénti helyreállítás visszaolvasással igazolt. Aktív steering melletti független írás és steering-írás tiltott a nem igazolt teljes profil-visszaállítás miatt. 25 másodperces socket időkorlát, szigorú két sávos visszaolvasás. Fizikai reboot és gyári reset igazolt; a natív HTTP 200 szerződést javítottuk.
+- FGA2233 (`19.5.1031-4361010-20230802150847`): fizikai Wi-Fi és karbantartási eredmények; a 5 GHz titkosítás tiltott a WPS-mellékhatás miatt, aktív/ismeretlen steering mellett a 5 GHz rádió tiltott; 2,4 GHz titkosítás csak ellenőrzött WPA2/vegyes mód. A valódi reboot/reset utáni állapotot külön igazoltuk.
+- Három modell belső, kifejezetten indított, helyi IPv4 ping/traceroute API-jelöltje: igazolt natív paraméterek, véges várakozás, friss eredmény-ellenőrzés, automatikus újrapróbálkozás és új HA gomb nélkül. A FGA2233 jelölt diagnosztikai adaptert fizikailag is újrateszteltük; a F3896/PG2390G új adapterek jelenleg offline regresszióval ellenőrzöttek, natív hardveres protokollbizonyítékkal.
+- A próbák elkülönített, fizikai modemeken, ISP nélkül történtek; nem jelentenek teljes optikai/DOCSIS/WAN mérési vagy teljes Home Assistant-életciklus bizonyítékot. A CG3006 újabb kiegészítő laborvizsgálata külön marad. A közös integráció verziója, oldalsáv cache-útvonala és támogatási naplója 0.1.4.
+
 ## 0.1.3
 - F@st 3896: a Bridge mód érzékelő megjelenik a HGW eszközoldalán; a korábbi entitásazonosítók, valamint a felhasználó által beállított rejtett és letiltott állapotok megmaradnak.
 - A többi modem Wi-Fi engedélyezési beállításainak és a ténylegesen elérhető natív működési állapotjelzéseinek egyértelmű megkülönböztetése a felületen; az ellenőrzött modellfüggő vezérlők változatlanok.

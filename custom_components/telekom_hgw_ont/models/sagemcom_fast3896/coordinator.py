@@ -92,6 +92,7 @@ class Fast3896Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             data["client_list_status"]="unavailable"
             data["nat"]=data["routed_controls"]=None
         data["software_version"] = raw.get("Device/DeviceInfo/SoftwareVersion")
+        data["main_control_steering"] = raw.get("main_control_steering")
         data["reboot_count"] = raw.get("Device/DeviceInfo/RebootCount")
         data["last_reboot_cause"] = raw.get("Device/WatchDog/LastRebootCause")
         data["last_reboot_source"] = raw.get("Device/WatchDog/LastRebootSource")

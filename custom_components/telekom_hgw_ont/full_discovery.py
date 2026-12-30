@@ -15,6 +15,7 @@ from time import monotonic
 
 from .probe import LOCAL, Evidence, private_ipv4, probe
 from .registry import MODELS, SRP, HTTP
+from .network_routes import local_routes
 
 WORKERS = 8
 FULL_SCAN_TIMEOUT = 60
@@ -100,7 +101,7 @@ def local_subnets(adapters):
     return {key:value for key,value in result.items() if key not in ambiguous}
 
 
-def scoped_targets(adapters, subnet, excluded=()):
+def scoped_targets(adapters, subnet, excluded=(), routes=()):
     """Revalidate exact selected subnet against fresh metadata, no free-form input."""
     if not isinstance(subnet,str):
         return None,()
@@ -111,7 +112,14 @@ def scoped_targets(adapters, subnet, excluded=()):
     rejected=own|set(excluded)
     hosts=tuple(str(addr) for addr in selected.network.hosts()
                 if private_ipv4(str(addr)) and str(addr) not in rejected)
-    return selected,hosts[:MAX_HOSTS]
+    # Prioritize only gateway candidates already in this exact selected scope.
+    gateways=[]
+    for route in routes:
+        if not isinstance(route,(tuple,list)) or len(route)!=2:continue
+        name,host=route
+        if name==selected.adapter and host in hosts and host not in gateways:
+            gateways.append(host)
+    return selected,tuple(gateways)+tuple(h for h in hosts if h not in gateways)[:MAX_HOSTS-len(gateways)]
 
 
 async def adapters(hass):
@@ -191,7 +199,12 @@ async def full_scan(hass, subnet, excluded=(), progress=None, expected=None):
     if lock.locked():
         return ScanResult({},status="busy")
     async with lock:
-        selected,hosts=scoped_targets(await adapters(hass),subnet,excluded)
+        metadata=await adapters(hass)
+        try:
+            routes=await asyncio.wait_for(hass.async_add_executor_job(local_routes),timeout=2)
+        except Exception:
+            routes=[]
+        selected,hosts=scoped_targets(metadata,subnet,excluded,routes)
         if selected is None or expected is not None and selected!=expected:
             return ScanResult({},status="invalid")
         result=ScanResult({},total=len(hosts))

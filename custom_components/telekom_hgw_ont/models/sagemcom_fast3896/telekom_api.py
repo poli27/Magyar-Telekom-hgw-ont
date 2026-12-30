@@ -37,19 +37,21 @@ class TelekomClient(Fast3896Client):
 
     def _exchange(self, payload):
         body = urlencode({"req": json.dumps({"request": payload}, separators=(",", ":"), ensure_ascii=True)})
-        self._connection.close()
-        self._connection = PinnedConnection(self._host, self._fingerprint)
-        self._connection.request("POST", PATH, body=body, headers={
-            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-            "Accept": "application/json, text/javascript, */*; q=0.01",
-            "X-Requested-With": "XMLHttpRequest",
-            "Connection": "close",
-            "Origin": "https://" + self._host,
-            "Referer": "https://" + self._host + "/2.0/gui/",
-        })
-        response = self._connection.getresponse()
-        data = response.read(2_000_001)
-        self._connection.close()
+        # Separate pinned connection per request: trace RPC and getEvents may
+        # overlap using distinct request IDs in the same authenticated session.
+        connection=PinnedConnection(self._host,self._fingerprint)
+        try:
+            connection.request("POST", PATH, body=body, headers={
+                "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                "Accept": "application/json, text/javascript, */*; q=0.01",
+                "X-Requested-With": "XMLHttpRequest",
+                "Connection": "close",
+                "Origin": "https://" + self._host,
+                "Referer": "https://" + self._host + "/2.0/gui/",
+            })
+            response=connection.getresponse()
+            data=response.read(2_000_001)
+        finally:connection.close()
         if response.status != 200:
             raise SagemcomConnectionError("HTTP status " + str(response.status))
         if len(data) > 2_000_000:
@@ -81,6 +83,14 @@ class TelekomClient(Fast3896Client):
             raise kind("Native modem connection unavailable") from None
         reply = data.get("reply", {})
         acts = reply.get("actions") or []
+        # Only transient explicit diagnostic event collection. No events in logs,
+        # normal polling, states or persistent storage.
+        if stage=="getEvents" and getattr(self,"_capture_diagnostic_events",False):
+            events=reply.get("events",[])
+            if not isinstance(events,list) or len(events)>16:
+                raise SagemcomError("Unexpected diagnostic event count")
+            self._diagnostic_events.extend(events)
+            if len(self._diagnostic_events)>16:raise SagemcomError("Unexpected diagnostic event count")
         outer = reply.get("error", {}).get("description", "")
         details = [a.get("error", {}).get("description", "") for a in acts]
         errors = "/".join([outer] + details)

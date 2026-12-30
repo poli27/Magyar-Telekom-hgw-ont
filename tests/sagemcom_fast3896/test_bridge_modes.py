@@ -72,14 +72,14 @@ class ModeTests(unittest.TestCase):
 
 class NativeClient(api.Fast3896Client):
     def __init__(self,legacy,profile,status24="DOWN",status5="DOWN"):
-        super().__init__(None,"192.168.10.1","admin","DUMMY",worker=True,fingerprint="a"*64)
+        super().__init__(None,"192.168.10.1","admin","DUMMY",worker=True,fingerprint="a"*64,expected_id="synthetic123")
         self.raw=raw_mode(legacy,profile,status24,status5)
         self.raw.update({
             "Device/Docsis/CableModem/Status":"OPERATIONAL",
             "Device/Docsis/CableModem/Downstreams":[{"ChannelID":1,"PowerLevel":3.4,"LockStatus":True}],
             "Device/Docsis/CableModem/Upstreams":[],
             INFO+"ModelName":"FAST3896_MAGYAR",INFO+"ModelNumber":"FAST3896",
-            INFO+"SerialNumber":"SYNTHETIC123",INFO+"Mode":"GW",
+            INFO+"SerialNumber":"SYNTHETIC123",INFO+"Mode":"GW",INFO+"SoftwareVersion":api.VERIFIED_CONTROL_FIRMWARE,
             routed.MAC_FALLBACK:"02:00:00:00:00:01",
             routed.LAN:[{"Alias":"IP_BR_LAN_ADDRESS","Status":"ENABLED","IPAddress":"192.168.10.1","SubnetMask":"255.255.255.0"}],
             nat_data.PORT_MAPPINGS:[],
@@ -155,7 +155,7 @@ class NativeModeTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(api.SagemcomError):
                     await client.async_set_wifi("wifi24_enable",False)
                 self.assertEqual(await client.async_set_wifi_profile("wifi24","ssid","New example"),"bridge_mode")
-                self.assertEqual(await client.async_set_wifi_profile("wifi24","password","DummySecret123"),"bridge_mode")
+                self.assertEqual(await client.async_set_wifi_profile("wifi24","password","DummySecret123"),"unavailable")
                 self.assertEqual(await client.async_set_wifi_advanced("wifi24","security","WPA2_WPA3_PERSONAL",True),"bridge_mode")
                 self.assertEqual(await client.async_set_wifi_advanced("wifi24","steering",True,True),"bridge_mode")
                 self.assertEqual(client.writes,[])
@@ -170,6 +170,15 @@ class NativeModeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await client.async_set_wifi_advanced("wifi24","steering",True,True),"applied")
         self.assertEqual(len(client.writes),4)
         self.assertEqual(client.writes[0]["xpath"],RADIO24)
+    async def test_password_unknown_firmware_active_steering_block(self):
+        c=NativeClient(False,"routed")
+        self.assertEqual(await c.async_set_wifi_profile("wifi24","password","DummySecret123"),"unavailable")
+        c.raw[INFO+"SoftwareVersion"]="unverified"
+        self.assertEqual(await c.async_set_wifi_profile("wifi24","ssid","New"),"unavailable")
+        c.raw[INFO+"SoftwareVersion"]=api.VERIFIED_CONTROL_FIRMWARE
+        c.raw[n.STEERING_PATHS[0]]=True
+        self.assertEqual(await c.async_set_wifi_profile("wifi24","ssid","New"),"unavailable")
+        self.assertEqual(c.writes,[])
     async def test_routed_legacy_contradiction_blocks_guest_nat(self):
         client=NativeClient("unknown","routed")
         with self.assertRaises(api.SagemcomError):await routed.read_snapshot(client)
@@ -221,7 +230,7 @@ class HaControlEntryTests(unittest.IsolatedAsyncioTestCase):
                     (False,"routed","router"),("OFF",None,None),(False,"unknown",None)):
                 network=n.network_values(raw_mode(legacy,profile,"DOWN","DOWN"))
                 entry=types.SimpleNamespace(unique_id="synthetic")
-                coord=types.SimpleNamespace(data={"network":network,"routed_controls":{"serial":"synthetic","guest_0":{"writable":True,"enabled":True}}},
+                coord=types.SimpleNamespace(data={"network":network,"software_version":api.VERIFIED_CONTROL_FIRMWARE,"main_control_steering":False,"routed_controls":{"serial":"synthetic","guest_0":{"writable":True,"enabled":True}}},
                         last_update_success=True,config_entry=entry,client=types.SimpleNamespace(
                             async_set_wifi=AsyncMock(),async_set_wifi_profile=AsyncMock(),async_wifi_capabilities=AsyncMock()))
                 entry.runtime_data=coord

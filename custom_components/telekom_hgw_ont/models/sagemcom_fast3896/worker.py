@@ -45,6 +45,8 @@ async def main():
                                                           request.get("profile_value"), request.get("enabled") is True)
         elif operation == "reboot":
             result = await client.async_reboot()
+        elif operation == "native_diagnostic":
+            result = await client.async_native_diagnostic(request.get("profile_field"),request.get("profile_value"),request.get("enabled") is True)
         elif operation == "routed_control":
             result = await client.async_routed_control(request.get("profile_value"))
         elif operation == "poll":

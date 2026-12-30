@@ -2,7 +2,7 @@
 
 # Sagemcom F@st 3896 – Telekom Magyarország (Home Assistant)
 
-**Verzió:** 0.3.17 · **Típus:** DOCSIS 3.1 · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
+**Közös kiadás:** 0.1.4 · **Típus:** DOCSIS 3.1 · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
 
 DOCSIS csatornák, jelszint/SNR, események, Wi-Fi, router módban TCP/UDP porttovábbítás és DMZ.
 
@@ -13,6 +13,16 @@ Hibabejelentés: [GitHub Issues](https://github.com/poli27/Magyar-Telekom-hgw-on
 Kísérleti helyi Home Assistant integráció. Alap: [gugahdl/haos-sagemcom-fast3896](https://github.com/gugahdl/haos-sagemcom-fast3896) v0.1.1, MIT License (Gustavo Duarte). A Telekom-változat a bejelentkezést, a HTTPS kapcsolatok kezelését és a DOCSIS/network mezőket bővíti.
 
 **Tesztelt:** FAST3896_MAGYAR_sw23.83.19.23q-10 firmware, Home Assistant 2026.12.3, bridge mód. A helyi adatgyűjtés és a három legördülő működése élő eszközön igazolt. A későbbi 0.3.15 verzióban a router módú TCP/UDP porttovábbítás, DMZ és vendég SSID/kapcsolás is külön laborpéldányon, natív visszaolvasással igazolt. Az egyéb Wi-Fi funkciók ellenőrzésének korlátait az alábbi leírás és a változásnapló tartalmazza. A forgalmi és megszakítási adatok nem helyettesítik a szolgáltató hivatalos mérését.
+
+## Fizikai laborvizsgálat, 2026-12-30 (új jelölt)
+
+**FAST3896_MAGYAR_sw18.83.17.20i-2**, `routed` router mód, elkülönített Ethernet, koax/ISP nélkül. Pontos modellel, sorozatszámmal és CM MAC-cel igazolt fizikai eszköz. A korábbi `sw23.83.19.23q-10` bridge olvasási bizonyíték továbbra is érvényes; nem terjesztjük ki rá a mostani router-írási eredményeket.
+
+- A natív XMO 2,4/5 GHz rádió be/ki, SSID és WPA2/vegyes WPA2-WPA3 mód módosítását és visszaállítását friss visszaolvasás igazolta, steering kikapcsolt állapotában. Steering konkrét `Device/WiFi/BandSteering/Enable` off/on és a teljes nem titkos alapállapot egyezése igazolt. A jelölt csak ezen pontos firmware-en, konfigurált azonosság, router mód és frissen ellenőrzött steering-off állapot mellett engedi a független rádió/név/titkosítás írásokat. A steering csak a konkrét egyértelmű natív úton engedélyezett.
+- Jelszó módosítása és a címkés gyári jelszó visszaírása mindkét sávon XMO_NO_ERR választ adott, azonban a tényleges RF-klienscsatlakozás nem ellenőrzött. Az új jelölt ezért nem kínál jelszóírást és nem küld ilyen parancsot. A későbbi történeti szakaszok korábbi képességleírásai nem írják felül ezt a korlátot.
+- Újraindítás: Device/reboot `{source:GUI}`, üzemidő 566 → 87 s, Soft/GUI natív ok és forrás. Gyári reset: Device/reinitialize `{RestoreMode:FACTORY}`, próba SSID eltűnt, címke szerinti SSID visszaállt, reboot count 12 → 2, azonos fizikai modem/pin. Mindkettő csak a pontos firmware és igazolt router mód mellett érhető el. Nem garantált más firmware-en.
+- Natív LAN ping 3/3 csomag, min. 1,892 ms, átlag 1,908 ms, max. 1,934 ms. Trace két párhuzamos getEvents eseményből összeállított egy ugrás 0,729 ms; natív finishOK és cél IP. A jelölt kizárólag helyi privát IPv4 célra, friss LAN UID-val, kifejezett indítással, ismétlés nélkül használható; nincs automatikus diagnosztikai folyamat vagy új felületi gomb. Natív fizikai bizonyíték, a teljes HA-jelölt még offline ellenőrzött.
+- A szolgáltatóhoz nem csatlakoztatott modem nem szolgáltat valódi DOCSIS-vonal- vagy internetes mérést. A natív API próbák nem a teljes Home Assistant-életciklus élő tesztjei.
 
 ## Telepítés
 
@@ -34,7 +44,7 @@ Kísérleti helyi Home Assistant integráció. Alap: [gugahdl/haos-sagemcom-fast
 - DOCSIS kezelőhálózati IP-cím, maszk, átjáró, IPv6-cím és előtag, időszerver, hálózati hozzáférés, szabvány, tanúsítványok, hővédelmi állapot.
 - A modem saját WAN IPv4/IPv6 mezői. Bridge módban a publikus IP-t a másik router kapja; az integráció nem tünteti fel a modem privát kezelőhálózati IP-jét publikus címként.
 - Wi-Fi 2,4/5 GHz állapot, SSID, csatorna, sávszélesség, titkosítás. Wi-Fi-jelszót nem olvas.
-- Két Wi-Fi rádió be/ki kapcsoló, **kizárólag, ha a modem igazolt router módot és tényleges rádióállapotot jelent**. Bridge módban nem elérhetők. A kapcsoló csak az adott rádió Enable mezőjét módosítja, és visszaolvassa az állapotot. Nem módosítja a SSID-t, titkosítást vagy jelszót. A tényleges router módú kapcsolás még nem tesztelt; ne kapcsolj ki olyan rádiót, amelyiken a HA hozzáférése múlik.
+- Két Wi-Fi rádió be/ki kapcsoló, **kizárólag, ha a modem igazolt router módot és tényleges rádióállapotot jelent**. Bridge módban nem elérhetők. A kapcsoló csak az adott rádió Enable mezőjét módosítja, és visszaolvassa az állapotot. Nem módosítja a SSID-t, titkosítást vagy jelszót. A fizikai router módú kapcsolás a fent dokumentált firmware-en és steering OFF állapotban igazolt; ne kapcsolj ki olyan rádiót, amelyiken a HA hozzáférése múlik.
 - A csatorna-legördülő kiválasztása csak helyi HA állapotot módosít, nem küld parancsot a modemnek.
 
 Alap lekérdezési időköz 5 perc. Ha a modem egyidejű belépéseket nem enged, a webes kezelőfelület használata előtt ideiglenesen letiltható a HA-integráció, majd a webes kilépés után engedélyezhető.
@@ -50,7 +60,7 @@ Az Utolsó sikeres lekérdezés időbélyeg csak sikeres modemadat-olvasáskor v
 
 Egyetlen modem esetén az examples/freshness-card.yaml kártya az irányítópult tetejére illeszthető. Az opcionális examples/timestamp-backup-template.yaml blokk a template: lista része; az utolsó sikeres időpontot újraindításkor is megőrzi, ha a modem nem elérhető. A kártya a segédérzékelő tényleges entitásazonosítóját használja; eltérő azonosító esetén módosítsd. Több modemhez a szűrést külön kell beállítani.
 
-Modem újraindítása: a gomb kizárólag kézi megnyomásra küldi a helyi gyári reboot parancsot, nincs automatikus ismétlés, és 3 percig védi a dupla indítást. A tényleges modem-újraindítás nincs kipróbálva. A példakártyán a gomb megnyomása előtt megerősítő ablak jelenik meg.
+Modem újraindítása: a gomb kizárólag kézi megnyomásra küldi a helyi gyári reboot parancsot, nincs automatikus ismétlés, és 3 percig védi a dupla indítást. A korábbi 0.3.6 verzióban a tényleges újraindítás még nem volt kipróbálva; a 2026-12-30-i, fent dokumentált fizikai router teszt igazolta. A példakártyán a gomb megnyomása előtt megerősítő ablak jelenik meg.
 
 ## 0.3.7
 

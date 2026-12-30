@@ -7,6 +7,7 @@ from http.client import HTTPSConnection,HTTPException
 from urllib.parse import urlencode
 import ipaddress,json,re,socket,ssl,threading,time
 from .clients import parse_clients
+from . import native_diagnostics as diag
 from .nat import NatError,valid_rule,valid_dmz,overlap,parse_mappings
 AUTH="/api/v1/auth/token"
 BASE="/api/int"
@@ -17,13 +18,14 @@ GUEST=(BASE+"/wifi/guest/2.4",BASE+"/wifi/guest/5")
 GUEST_MODES=("WPA2-Personal","WPA3-Personal","WPA2-WPA3-Personal")
 STEER=BASE+"/wifi/band-steering/";NAT=BASE+"/port-forwarding/";DMZ=BASE+"/dmz-host/";POWER=BASE+"/power/";STATUS=BASE+"/status"
 CLIENTS=BASE+"/device-list"
-READ_PATHS=frozenset((CLIENTS,COMMON,DASH,LAN4,LAN6,WANLIST,WANSTATUS,WIFIINFO,*MAIN,*GUEST,STEER,NAT,DMZ,POWER,STATUS))
-# Native Wi-Fi profile/radio and maintenance contracts are experimental:
-# lab firmware dropped its connection. Enable only explicit user actions,
-# and never present a successful write without matching readback.
+READ_PATHS=frozenset((*diag.PATHS.values(),CLIENTS,COMMON,DASH,LAN4,LAN6,WANLIST,WANSTATUS,WIFIINFO,*MAIN,*GUEST,STEER,NAT,DMZ,POWER,STATUS))
+# Main controls verified as native single-field PATCH/readback on isolated 1.0.6.
+# Active-steering side effects are not fully verified, so those writes remain off.
 WIFI_FIELDS=frozenset({"SSID","Password","ModeEnabled","Enable"})
 SHARED_PROFILE_EXPERIMENTAL=False
-STEERING_VERIFIED=True
+STEERING_VERIFIED=False
+VERIFIED_FIRMWARE="1.0.6"
+MAIN_MODES=("WPA2-Personal","WPA2-WPA3-Personal")
 NAT_VERIFIED=True
 DMZ_VERIFIED=True
 MAINTENANCE={"system_reboot":("POST",BASE+"/command/reboot"),"system_reset":("POST",BASE+"/command/reset")}
@@ -55,7 +57,7 @@ def discover_fingerprint(host):
 
 class _Pinned(HTTPSConnection):
     def __init__(self,host,pin):
-        super().__init__(host,443,timeout=8,context=_context());self.pin=pin
+        super().__init__(host,443,timeout=25,context=_context());self.pin=pin
     def connect(self):
         super().connect()
         if not compare_digest(sha256(self.sock.getpeercert(binary_form=True)).hexdigest(),self.pin):
@@ -112,7 +114,7 @@ class KaonClient:
         self.expected_id=expected_id.lower() if expected_id else None
         self._lock=threading.RLock();self._token=None;self._reset_pending=False;self._pause_until=0.0
 
-    def _http(self,method,path,body=None):
+    def _http(self,method,path,body=None,*,diagnostic_deadline=None):
         login=(method,path)==("POST",AUTH)
         logout=(method,path)==("DELETE",AUTH)
         if not (login or logout or method=="GET" and path in READ_PATHS and body is None or self._valid_write(method,path,body)):
@@ -127,20 +129,33 @@ class KaonClient:
             h["Authorization"]="Bearer "+self._token
             h["Content-Type"]="application/json"
             data=json.dumps(body,separators=(",",":"),ensure_ascii=False).encode("utf-8") if body is not None else None
+        if path in diag.PATHS.values() and (diagnostic_deadline is None or diagnostic_deadline<=time.monotonic()):raise FormUnavailable("Diagnostic deadline unavailable")
         c=_Pinned(self.host,self.fingerprint)
+        if path in diag.PATHS.values():c.timeout=min(25,diagnostic_deadline-time.monotonic())
         try:
             c.request(method,path,data,h)
             r=c.getresponse()
             if r.status in (401,403):raise AuthenticationError("Modem declined authorization")
             if method=="GET" or login:
                 if r.status!=200:raise KaonError("Unexpected modem response")
+            elif path in diag.PATHS.values() and method=="POST" and r.status!=204:raise KaonError("No verified diagnostic start acknowledgement")
             elif method=="PATCH" and r.status!=204:raise KaonError("No verified PATCH acknowledgement")
             elif (method,path) in MAINTENANCE.values():
-                if r.status not in (202,204):raise KaonError("No verified maintenance acknowledgement")
+                if r.status!=200:raise KaonError("No verified maintenance acknowledgement")
             elif NAT_VERIFIED and method=="POST" and path==NAT and r.status!=201:raise KaonError("No verified port creation acknowledgement")
             elif NAT_VERIFIED and method=="DELETE" and path.startswith(NAT) and r.status!=204:raise KaonError("No verified port deletion acknowledgement")
             elif r.status not in (200,201,204):raise KaonError("Unexpected modem response")
-            raw=r.read(MAX_BODY+1)
+            if path in diag.PATHS.values():
+                raw=bytearray()
+                while True:
+                    remaining=diagnostic_deadline-time.monotonic()
+                    if remaining<=0:raise ConnectionUnavailable("Diagnostic deadline expired")
+                    if c.sock is not None:c.sock.settimeout(min(25,remaining))
+                    chunk=r.read1(min(4096,65537-len(raw)))
+                    if not chunk:break
+                    raw.extend(chunk)
+                    if len(raw)>65536:raise KaonError("Diagnostic response too large")
+            else:raw=r.read(MAX_BODY+1)
             if len(raw)>MAX_BODY:raise KaonError("Response too large")
             if not raw:return None
             try:return json.loads(raw)
@@ -240,7 +255,7 @@ class KaonClient:
                 if isinstance(lan6,dict):
                     _put(out,"lan_ipv6",_ip(lan6.get("IPAddress")))
                     _put(out,"lan_ipv6_prefix",_text(lan6.get("Prefix")))
-                out.update(self._wifi_state(wan,wifi,[self._optional(p) for p in MAIN],self._optional(STEER)))
+                out.update(self._wifi_state(wan,wifi,[self._optional(p) for p in MAIN],self._optional(STEER),router.get("SoftwareVersion")))
                 guests=[self._optional(p) for p in GUEST]
                 for path,key in ((WANLIST,"wan_interfaces"),(WANSTATUS,"wan_interface_status")):
                     rows=self._optional(path)
@@ -299,13 +314,13 @@ class KaonClient:
                 return out
             finally:self.close()
 
-    def _wifi_state(self,wan,wifi,mains,steer):
+    def _wifi_state(self,wan,wifi,mains,steer,firmware=None):
         out={}
         steering=_bool(_dict(steer).get("Enabled"))
         if steering is None:steering=_bool(wifi.get("BandSteeringEnabled"))
         _put(out,"wifi_24_steering_enabled",steering)
         _put(out,"wifi_24_steering",_label(steering))
-        allowed=_bool(wan.get("isBridge")) is False
+        allowed=firmware==VERIFIED_FIRMWARE and _bool(wan.get("isBridge")) is False
         out["wifi_24_steering_writable"]=allowed and steering is not None and STEERING_VERIFIED
         bands=wifi.get("Bands")
         for i,prefix in enumerate(("wifi_24","wifi_5")):
@@ -328,11 +343,10 @@ class KaonClient:
                 _put(out,prefix+"_channel",_number(main.get("ChannelCurrent")))
                 _put(out,prefix+"_bandwidth",_text(main.get("OperatingChannelBandwidth")))
                 _put(out,prefix+"_bandwidth_target",_text(main.get("BandwidthTarget")))
-            supported=_mode_options(_dict(main).get("ModesAvailable"));current=_dict(main).get("ModeEnabled")
-            out[prefix+"_profile_writable"]=allowed and steering is not None and current in supported and _safe_ssid(_dict(main).get("SSID")) and bool(WIFI_FIELDS & {"SSID","Password","ModeEnabled"})
+            supported=[m for m in _mode_options(_dict(main).get("ModesAvailable")) if m in MAIN_MODES];current=_dict(main).get("ModeEnabled")
+            out[prefix+"_profile_writable"]=allowed and steering is False and current in supported and _safe_ssid(_dict(main).get("SSID")) and bool(WIFI_FIELDS & {"SSID","Password","ModeEnabled"})
             out[prefix+"_radio_writable"]=allowed and steering is False and _bool(_dict(main).get("Enable")) is not None and "Enable" in WIFI_FIELDS
-            active_modes=[m for m in supported if m in ("WPA2-WPA3-Personal","WPA3-Personal")] if current in ("WPA2-WPA3-Personal","WPA3-Personal") else []
-            out[prefix+"_security_options"]=(supported if steering is False else active_modes) if "ModeEnabled" in WIFI_FIELDS and out[prefix+"_profile_writable"] else []
+            out[prefix+"_security_options"]=supported if "ModeEnabled" in WIFI_FIELDS and out[prefix+"_profile_writable"] else []
             out[prefix+"_password_writable"]=out[prefix+"_profile_writable"] and steering is False and "Password" in WIFI_FIELDS
             out[prefix+"_ssid_writable"]=out[prefix+"_profile_writable"] and "SSID" in WIFI_FIELDS
         # Native steering aliases the 5 GHz profile to the shared endpoint;
@@ -427,6 +441,7 @@ class KaonClient:
         return parsed
 
     def _valid_write(self,method,path,body):
+        if method=="POST" and path in diag.PATHS.values():return diag.valid_payload(path,body)
         if (method,path) in MAINTENANCE.values():return body=={}
         if method=="PATCH" and path in GUEST:
             if not isinstance(body,dict):return False
@@ -440,7 +455,7 @@ class KaonClient:
                 if key=="SSID" and _safe_ssid(val):continue
                 if key=="Password" and _safe_key(val):continue
                 if key=="Enable" and type(val) is int and val in (0,1):continue
-                if key=="ModeEnabled" and val in SAFE_MODES:continue
+                if key=="ModeEnabled" and val in MAIN_MODES:continue
                 return False
             return True
         if STEERING_VERIFIED and method=="PATCH" and path==STEER:
@@ -477,7 +492,7 @@ class KaonClient:
 
     def change_wifi(self,band,field,wanted):
         if isinstance(field,str) and field.startswith("guest_"):return self.change_guest_wifi(band,field.removeprefix("guest_"),wanted)
-        if band not in (0,1):raise FormUnavailable("Invalid Wi-Fi band")
+        if band not in (0,1) or not self.expected_id:raise FormUnavailable("Verified configured Wi-Fi identity required")
         pref=("wifi_24","wifi_5")[band]
         with self._lock:
             self._login()
@@ -485,11 +500,10 @@ class KaonClient:
                 common,dash=self._identify()
                 wan=_dict(dash.get("Wan"));wifi=_dict(dash.get("Wifi"))
                 profiles=[self._get(p) for p in MAIN];steer=self._get(STEER)
-                state=self._wifi_state(wan,wifi,profiles,steer)
+                state=self._wifi_state(wan,wifi,profiles,steer,_dict(dash.get("RouterStatus")).get("SoftwareVersion"))
                 active=state.get("wifi_24_steering_enabled") is True
                 before=None
-                if active and field in ("ssid","security"):
-                    before=self._active_profile_snapshot()
+                if active and field!="steering":raise FormUnavailable("Independent writes require steering off")
                 if field=="steering" and band==0 and state.get(pref+"_steering_writable") and type(wanted) is bool:
                     if state.get(pref+"_steering_enabled")==wanted:return True
                     path=STEER;payload={"Enabled":int(wanted)}
@@ -525,8 +539,26 @@ class KaonClient:
                         if field=="security":return _safe_key(old_key) and isinstance(back.get("Password"),str) and compare_digest(old_key,back["Password"])
                         return True
                 else:raise FormUnavailable("Wi-Fi profile or setting unavailable")
+                # Every tested independent state must retain other main profile
+                # settings and steering state. Never log the native key.
+                if field!="steering":
+                    keys=("SSID","Password","ModeEnabled","Enable","RadioEnable")
+                    snapshots=[{k:p[k] for k in keys if k in p} for p in profiles if isinstance(p,dict)]
+                    if len(snapshots)!=2 or not all(_safe_key(p.get("Password")) for p in snapshots):raise FormUnavailable("Verified complete main profiles required")
+                    expected=[dict(p) for p in snapshots];expected[band].update(payload)
+                    original_check=check
+                    def check():
+                        if not original_check():return False
+                        fresh=[self._get(p) for p in MAIN]
+                        back=[{k:p[k] for k in keys if k in p} for p in fresh if isinstance(p,dict)]
+                        return back==expected and _bool(_dict(self._get(STEER)).get("Enabled")) is False
                 try:
-                    self._http("PATCH",path,payload)
+                    try:self._http("PATCH",path,payload)
+                    except ConnectionUnavailable:
+                        # Native steering PATCH can time out after applying. Read only,
+                        # never resend. The steering path stays disabled until collateral
+                        # profile differences can be safely verified.
+                        if field!="steering":raise
                     self._verify_until(check)
                     return True
                 except KaonError:raise MutationUncertain("Wi-Fi outcome uncertain, do not repeat automatically") from None
@@ -616,12 +648,48 @@ class KaonClient:
                 except KaonError:raise MutationUncertain("Port forwarding removal uncertain") from None
             finally:self.close()
 
+    def _native_diagnostic(self,kind,target,confirmed):
+        if confirmed is not True or not self.expected_id:raise FormUnavailable("Explicit confirmed diagnostic and identity required")
+        try:body=diag.payload(kind,target)
+        except diag.Invalid:raise FormUnavailable("Unsupported diagnostic target") from None
+        if not self._lock.acquire(blocking=False):raise FormUnavailable("ONT busy")
+        try:
+            self._login()
+            _,dash=self._identify()
+            if _dict(dash.get("RouterStatus")).get("SoftwareVersion")!=VERIFIED_FIRMWARE or _bool(_dict(dash.get("Wan")).get("isBridge")) is not False:raise FormUnavailable("Verified diagnostic firmware/router required")
+            lan=self._get(LAN4);interfaces=self._get(WANLIST)
+            if not isinstance(lan,dict) or not diag.local_target(target,lan.get("IPAddress"),lan.get("SubnetMask")) or not isinstance(interfaces,list) or sum(isinstance(x,dict) and x.get("Name")=="wan" for x in interfaces)!=1:raise FormUnavailable("Verified lab-local diagnostic route required")
+            deadline=time.monotonic()+diag.TIMEOUT;path=diag.PATHS[kind]
+            def read(k):return diag.state(k,self._http("GET",diag.PATHS[k],diagnostic_deadline=deadline))
+            try:
+                before,text=read(kind)
+                other,_=read("traceroute" if kind=="ping" else "ping")
+                if before=="running" or other=="running":raise FormUnavailable("Diagnostic already running")
+            except diag.Invalid:raise FormUnavailable("Unknown diagnostic state") from None
+            try:
+                self._http("POST",path,body,diagnostic_deadline=deadline)
+                transitioned=before=="idle"
+                while time.monotonic()+1<deadline:
+                    time.sleep(1)
+                    status,new=read(kind)
+                    if status=="running" or status=="idle":transitioned=True;continue
+                    if transitioned or new!=text:return diag.parse(kind,new,target)
+                raise diag.Invalid("Fresh result not established")
+            except (KaonError,diag.Invalid,ValueError):raise MutationUncertain("Diagnostic may have started; no automatic retry") from None
+        finally:
+            try:self.close()
+            finally:self._lock.release()
+
+    def ping(self,target,*,confirmed=False):return self._native_diagnostic("ping",target,confirmed)
+    def traceroute(self,target,*,confirmed=False):return self._native_diagnostic("traceroute",target,confirmed)
+
     def system_action(self,action,confirmed):
-        if confirmed is not True or action not in MAINTENANCE:raise FormUnavailable("Unverified maintenance action or confirmation required")
+        if confirmed is not True or action not in MAINTENANCE or not self.expected_id:raise FormUnavailable("Unverified maintenance action or confirmation required")
         with self._lock:
             self._login();submitted=False
             try:
-                self._identify()
+                _,dash=self._identify()
+                if _dict(dash.get("RouterStatus")).get("SoftwareVersion")!=VERIFIED_FIRMWARE or _bool(_dict(dash.get("Wan")).get("isBridge")) is not False:raise FormUnavailable("Verified routed maintenance firmware required")
                 submitted=True
                 self._pause_until=time.monotonic()+180
                 if action=="system_reset":self._reset_pending=True

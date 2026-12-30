@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from hmac import compare_digest
+from importlib import import_module
 import re
 
 from .registry import adapter, MODELS, SRP, HTTP
@@ -144,9 +145,9 @@ async def authenticate(hass, model, host, username, password, trust):
     if model not in MODELS and model!="srp" or not private_ipv4(host) or not username or not password:
         raise BindingError("Invalid modem setup")
     if model=="sagemcom_fast3896":
-        api=adapter(model,"api")
-        from homeassistant.helpers.aiohttp_client import async_get_clientsession
-        client=api.Fast3896Client(async_get_clientsession(hass),host,username,password,fingerprint=trust)
+        api=await hass.async_add_executor_job(adapter,model,"api")
+        aiohttp_client=await hass.async_add_executor_job(import_module,"homeassistant.helpers.aiohttp_client")
+        client=api.Fast3896Client(aiohttp_client.async_get_clientsession(hass),host,username,password,fingerprint=trust)
         try:
             info=await client.async_get_device_info()
         except api.SagemcomAuthError:
