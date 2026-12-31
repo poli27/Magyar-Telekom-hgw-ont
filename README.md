@@ -8,7 +8,7 @@
 
 ## 0.1.6 – PG2380G firmware-támogatás
 
-A Kaon PG2380G MT-MD6-t12 firmware bejelentkezése közösségi hardverteszten sikeres volt. Az új firmware-rel a modell, firmware és üzemidő olvasása támogatott; a vezérlések ezen a firmware-en nem elérhetők. [Részletek](docs/kaon_pg2380g.md).
+KAON PG2380G MT-MD6-t12: modell-, firmware- és üzemidő-olvasás. További funkciók ezen a firmware-en még nem támogatottak.
 
 ## 0.1.5 – HACS-felülvizsgálati javítások
 
@@ -18,7 +18,7 @@ Az F@st 5655v2 elutasított hitelesítése új jelszó megadását kéri kapcsol
 
 A gyorskeresés az igazolt helyi átjáróval kezd, egyértelmű helyi IPv4-forráshoz köti az anonim lekéréseket, és a pontos modelljelzés vagy az SRP-család mellett a TLS-tanúsítvány ujjlenyomatát is ellenőrzi (a két igazolt régi HTTP-modell kivételével). Az SRP-család nem pontos modemmodell. A teljes alhálózati keresés az adott, jóváhagyott helyi tartományban helyezi előre az átjárót; nincs tartománybővítés vagy jelszópróba. A Home Assistant háttérszálon tölti be a hitelesítéshez és az opcionális oldalsávhoz szükséges modulokat.
 
-A 2026-12-30-i, ISP-kapcsolat nélküli fizikai laborvizsgálat részletei: [FGA2233](docs/technicolor_fga2233.md), [F@st 3896](docs/sagemcom_fast3896.md), [PG2390G](docs/kaon_pg2390g.md). Ez nem igazolja az összes modell/firmware, a teljes futó HA-életciklus vagy az aktív szolgáltatói hálózat működését. Kérjük, a vezérléseket vezetékes kapcsolatról használd. A nem ellenőrzött vagy mellékhatással járó műveleteket a kiadás szigorúbban korlátozza: F3896 fő Wi-Fi jelszóírás, PG2390G steering-írás, FGA2233 5 GHz titkosítás, valamint az egyes aktív steering melletti független vezérlések letiltottak. A PG2390G és F3896 fő vezérlései a dokumentált firmware/router mód mellett működhetnek; az olvasási funkciók és entitásazonosítók megmaradnak.
+A 2026-12-30-i, ISP-kapcsolat nélküli fizikai laborvizsgálat érintett modelljei: [FGA2233](docs/technicolor_fga2233.md), [F@st 3896](docs/sagemcom_fast3896.md), [PG2390G](docs/kaon_pg2390g.md). Ez nem igazolja az összes modell/firmware, a teljes futó HA-életciklus vagy az aktív szolgáltatói hálózat működését. Kérjük, a vezérléseket vezetékes kapcsolatról használd. A nem ellenőrzött vagy mellékhatással járó műveleteket a kiadás szigorúbban korlátozza: F3896 fő Wi-Fi jelszóírás, PG2390G steering-írás, FGA2233 5 GHz titkosítás, valamint az egyes aktív steering melletti független vezérlések letiltottak. A PG2390G és F3896 fő vezérlései a dokumentált firmware/router mód mellett működhetnek; az olvasási funkciók és entitásazonosítók megmaradnak.
 
 A három modellhez előkészített natív ping/traceroute útvonalak helyi, privát IPv4-célra, külön indításra korlátozott belső adapterfunkciók; nem jelennek meg új Home Assistant gombként vagy szolgáltatásként, nincs háttérmérés vagy automatikus ismétlés. A diagnosztikai és karbantartási parancs HTTP-válasza önmagában nem igazolja a tényleges eredményt. A CG3006 későbbi kiegészítő laboreredményei nem részei ennek a kiadásnak.
 
@@ -36,7 +36,7 @@ A három modellhez előkészített natív ping/traceroute útvonalak helyi, priv
 | [Sagemcom F@st 5670 MT](docs/sagemcom_fast5670.md) | Optikai ONT | Optikai adatok, Wi-Fi és vendéghálózat, TCP porttovábbítás, DMZ, karbantartás |
 | [Sagemcom F@st 5655v2 AC](docs/sagemcom_fast5655v2.md) | GPON | Optikai adatok, Wi-Fi és vendéghálózat, Band Steering, TCP/UDP porttovábbítás, DMZ |
 
-A modellspecifikus dokumentáció részletezi a tesztelt firmware-eket és az eltérő képességeket. Olyan mezőt, amely nincs a modem válaszában, az integráció nem talál ki.
+A modelloldalak röviden felsorolják a képességeket és a szükséges firmware-korlátokat. Olyan mezőt, amely nincs a modem válaszában, az integráció nem talál ki.
 
 ## Telepítés a Marketplace (HACS) segítségével
 
