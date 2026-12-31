@@ -100,7 +100,7 @@ def _error(o):
     if not isinstance(o,dict) or not isinstance(o.get("error"),dict):return "UNKNOWN"
     e=o["error"]; code=e.get("code")
     if type(code) is int or isinstance(code,str) and code.isdigit():
-        return {16777216:"XMO_REQUEST_NO_ERR",16777238:"XMO_NO_ERR",16777236:"XMO_REQUEST_ACTION_ERR",16777225:"SESSION_LIMIT"}.get(int(code),"UNKNOWN")
+        return {16777216:"XMO_REQUEST_NO_ERR",16777238:"XMO_NO_ERR",16777236:"XMO_REQUEST_ACTION_ERR",16777223:"XMO_AUTHENTICATION_ERR",16777225:"SESSION_LIMIT"}.get(int(code),"UNKNOWN")
     return "UNKNOWN"
 
 def _action(method,path=None,params=None,index=0):
@@ -168,6 +168,7 @@ class Sagem5655v2Client:
         if not isinstance(rows,list) or not all(isinstance(row,dict) for row in rows):raise Sagem5655v2Error("Malformed XMO actions")
         errors=[_error(reply)]+[_error(a) for a in rows]
         if "SESSION_LIMIT" in errors:raise Sagem5655v2Error("Modem session limit reached; wait before retry")
+        if "XMO_AUTHENTICATION_ERR" in errors:raise AuthenticationError("XMO authentication rejected")
         e=errors[0]
         if e!="XMO_REQUEST_NO_ERR" and not(optional and e=="XMO_REQUEST_ACTION_ERR" and rows):
             raise Sagem5655v2Error("XMO request rejected")

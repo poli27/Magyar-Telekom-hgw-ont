@@ -2,7 +2,7 @@
 
 # Sagemcom F@st 5655v2 AC – Home Assistant
 
-**Közös kiadás:** 0.1.4 · **Típus:** GPON · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
+**Közös kiadás:** 0.1.5 · **Típus:** GPON · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
 
 Optikai adatok, Wi-Fi és vendéghálózat, Band Steering, TCP/UDP porttovábbítás, DMZ.
 

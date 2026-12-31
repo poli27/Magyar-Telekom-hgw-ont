@@ -1,5 +1,10 @@
 # Változásnapló
 
+## 0.1.5
+- F@st 5655v2: a natív XMO_AUTHENTICATION_ERR (16777223) felismerése a kérés szintű általános hiba előtt; hibás jelszó esetén újrahitelesítés. A munkamenetkorlát külön hibakategória marad.
+- F@st 5670: a Band Steering csak olvasható, mindkét irányú írás letiltva a nem igazolt bekapcsolás miatt. Az állapotérzékelő megmarad.
+- Új offline regressziós tesztek a hitelesítési válaszra és az írás tiltására; egyéb modemvezérlések változatlanok.
+
 ## 0.1.4
 - A közös hitelesítési adapter és az opcionális oldalsáv/fault-report modulok betöltésének háttérszálra helyezése; a HA aszinkron életciklus a megfelelő eseményhurokban marad. Offline regresszió az importszál és az opcionális modulhiba kezelésére.
 - Gyorskeresés: első az igazolt helyi átjáró, egyértelmű forrás-IPv4 és szigorú pozitív modell/TLS-bizonyíték; ismeretlen vagy ütköző jelekből nem következtet modellt. SRP esetén csak a család azonosítható anonim módon. A teljes keresés az igazolt helyi tartományon belül az átjárót priorizálja, változatlan címszám-korláttal.

@@ -90,6 +90,18 @@ class TestOptions(unittest.TestCase):
         self.assertEqual(asyncio.run(f.async_step_factory_reset({"ack":True}))["reason"],"reset_pending")
         self.assertEqual(len(f.config_entry.runtime_data.actions),1)
 
+    def test_steering_not_offered_even_with_stale_capability(self):
+        f=self.flow()
+        result=asyncio.run(f.async_step_wifi_24())
+        choices=next(iter(result["data_schema"].schema.values()))
+        self.assertNotIn("steering",choices)
+        result=asyncio.run(f.async_step_wifi_24({"setting":"steering"}))
+        self.assertEqual(result["type"],"abort")
+        f._band=0;f._guest=False;f._field="steering"
+        result=asyncio.run(f.async_step_wifi_change({"ack":True,"value":False}))
+        self.assertEqual(result["type"],"abort")
+        self.assertFalse(f.config_entry.runtime_data.changes)
+
     def test_wifi_ack_and_no_password_persistent(self):
         f=self.flow()
         asyncio.run(f.async_step_wifi_24({"setting":"password"}))

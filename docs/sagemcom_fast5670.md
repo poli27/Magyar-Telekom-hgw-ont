@@ -2,7 +2,7 @@
 
 # Sagemcom F@st 5670 (Telekom optikai ONT) – Home Assistant
 
-**Közös kiadás:** 0.1.4 · **Típus:** Optikai ONT · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
+**Közös kiadás:** 0.1.5 · **Típus:** Optikai ONT · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
 
 Optikai adatok, Wi-Fi és vendéghálózat, TCP porttovábbítás, DMZ, karbantartás.
 
@@ -34,8 +34,8 @@ kötelező; más eszközön a parancsok nem futnak le.
   és firmware által visszaadott támogatott beállítások esetén történik írás.
   Az ellenőrzött WPA2-Personal, WPA2/WPA3-Personal és WPA3-Personal módok
   között az aktív kulcsot megőrzi; vegyes módnál mindkét kulcsot visszaellenőrzi.
-  A Band Steering írás csak egyező visszaolvasás esetén sikeres (a labor
-  eszköz a bekapcsolást nem erősítette meg).
+  A Band Steering állapota csak olvasható; a labor eszköz a bekapcsolást
+  nem erősítette meg, ezért egyik irányú módosítás sem érhető el a HA-ban.
   Vezetékes hozzáférés szükséges. A Wi-Fi jelszó nem lesz HA-entitás,
   attribútum vagy HA-integrációs opció.
 - Újraindítás és gyári reset kizárólag külön megerősítő jelölőnégyzettel.

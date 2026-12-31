@@ -2,7 +2,7 @@
 
 # Sagemcom F@st 3896 – Telekom Magyarország (Home Assistant)
 
-**Közös kiadás:** 0.1.4 · **Típus:** DOCSIS 3.1 · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
+**Közös kiadás:** 0.1.5 · **Típus:** DOCSIS 3.1 · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
 
 DOCSIS csatornák, jelszint/SNR, események, Wi-Fi, router módban TCP/UDP porttovábbítás és DMZ.
 

@@ -2,7 +2,7 @@
 
 # Technicolor FGA2233 – Telekom optikai ONT 0.1.3
 
-**Közös kiadás:** 0.1.4 · **Típus:** GPON · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
+**Közös kiadás:** 0.1.5 · **Típus:** GPON · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
 
 Optikai és hálózati adatok, fő- és vendég-Wi-Fi, Band Steering, újraindítás és gyári visszaállítás.
 

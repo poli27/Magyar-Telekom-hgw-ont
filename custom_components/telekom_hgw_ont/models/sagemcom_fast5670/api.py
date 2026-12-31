@@ -288,7 +288,7 @@ class Sagem5670Client:
         out={}
         _put(out,"wifi_24_steering_enabled",steering)
         _put(out,"wifi_24_steering",str(steering) if steering is not None else None)
-        out["wifi_24_steering_writable"]=router and steering is not None
+        out["wifi_24_steering_writable"]=False  # Enabling was not confirmed on hardware.
         for b,prefix in ((0,"wifi_24"),(1,"wifi_5")):
             radio=_bool(raw.get(RADIOS[b]+"Enable"))
             ssid=_text(raw.get(SSIDS[b]+"SSID"))
@@ -384,6 +384,7 @@ class Sagem5670Client:
     def change_wifi(self,band,field,wanted):
         if isinstance(field,str) and field.startswith("guest_"):return self.change_guest_wifi(band,field.removeprefix("guest_"),wanted)
         if band not in (0,1):raise FormUnavailable("Invalid Wi-Fi band")
+        if field=="steering":raise FormUnavailable("Band Steering is read-only")
         pref="wifi_24" if band==0 else "wifi_5"
         with self._lock:
             self._login()
@@ -392,8 +393,6 @@ class Sagem5670Client:
                 state=self._wifi_state()
                 if field=="radio" and state.get(pref+"_radio_writable") is True and isinstance(wanted,bool):
                     path=RADIOS[band]+"Enable";old=state.get(pref+"_radio_enabled")
-                elif field=="steering" and band==0 and state.get(pref+"_steering_writable") is True and isinstance(wanted,bool):
-                    path=STEERING;old=state.get(pref+"_steering_enabled")
                 elif state.get(pref+"_profile_writable") is True and field in ("ssid","password","security"):
                     if field=="ssid" and isinstance(wanted,str) and wanted.strip() and len(wanted.encode("utf-8"))<=32 and all(ord(c)>=32 and ord(c)!=127 for c in wanted):
                         path=SSIDS[band]+"SSID";old=state.get(pref+"_ssid")

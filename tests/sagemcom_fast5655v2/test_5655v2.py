@@ -53,6 +53,22 @@ class Tests(unittest.TestCase):
    self.assertEqual(self.c.system_action("system_reset",True),"accepted")
    call.assert_called_once_with([api._action("reinitialize","Device",{"RestoreMode":"FACTORY"})])
    self.assertTrue(self.c._reset_pending);logout.assert_not_called()
+ def test_rejected_login_raises_authentication_error(self):
+  for outer,action in ((16777236,16777223),("16777236","16777223"),(16777216,16777223)):
+   with self.subTest(outer=outer,action=action):
+    response={"reply":{"error":{"code":outer},"actions":[{"error":{"code":action,"description":"XMO_AUTHENTICATION_ERR"}}]}}
+    with patch.object(api,"discover_identity",return_value="a"*64),patch.object(api,"_http",return_value=json.dumps(response).encode()) as http:
+     with self.assertRaises(api.AuthenticationError):self.c._login()
+     http.assert_called_once()
+     self.assertEqual(self.c._session,"0")
+    with patch.object(api,"_http",return_value=json.dumps(response).encode()),patch.object(api.time,"sleep"):
+     with self.assertRaises(api.AuthenticationError):self.c._exchange([api._action("getValue","Device/DeviceInfo/ModelName")],optional=True)
+ def test_generic_outer_and_session_limit_remain_distinct(self):
+  for code in (16777225,123):
+   response={"reply":{"error":{"code":16777236},"actions":[{"error":{"code":code}}]}}
+   with patch.object(api,"_http",return_value=json.dumps(response).encode()):
+    with self.assertRaises(api.Sagem5655v2Error) as err:self.c._exchange([api._action("logIn")])
+    self.assertNotIsInstance(err.exception,api.AuthenticationError)
  def test_auth_request(self):
   payloads=[]
   def http(host,method,path,body):

@@ -36,6 +36,16 @@ class Tests(unittest.TestCase):
    self.assertNotIn("KeyPassphrase",repr(state))
    raw[api.STEERING]=True
    self.assertFalse(self.c._wifi_state()["wifi_24_profile_writable"])
+ def test_steering_remains_read_only_for_both_states(self):
+  for enabled in (False,True):
+   with patch.object(self.c,"_get",return_value={api.MODE:"GW",api.STEERING:enabled}):
+    state=self.c._wifi_state()
+    self.assertIs(state["wifi_24_steering_enabled"],enabled)
+    self.assertIs(state["wifi_24_steering_writable"],False)
+  with patch.object(self.c,"_login") as login,patch.object(self.c,"_set") as setter:
+   for wanted in (True,False):
+    with self.assertRaises(api.FormUnavailable):self.c.change_wifi(0,"steering",wanted)
+   login.assert_not_called();setter.assert_not_called()
  def test_write_guard_and_no_retry(self):
   state={"wifi_24_radio_writable":True,"wifi_24_radio_enabled":True}
   with patch.object(self.c,"_login"),patch.object(self.c,"_logout"),patch.object(self.c,"_check_model"),patch.object(self.c,"_wifi_state",return_value=state),patch.object(self.c,"_set",side_effect=api.Sagem5670Error()) as setter:

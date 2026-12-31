@@ -6,6 +6,10 @@
 
 **Egy integráció, kilenc HGW- és ONT-típus.** Egyetlen telepítésből több külön modem is felvehető. A Home Assistant helyi hálózatán lekérdezi az adott eszköz saját natív kezelőfelületét; ahol igazolt, beállításokat is módosíthat. Független, magyar nyelvű közösségi projekt, nem hivatalos Telekom termék.
 
+## 0.1.5 – HACS-felülvizsgálati javítások
+
+Az F@st 5655v2 elutasított hitelesítése új jelszó megadását kéri kapcsolat-hiba helyett. Az F@st 5670 Band Steering állapota csak olvasható, mert a bekapcsolás hardveres visszaellenőrzése nem sikerült. A két módosításhoz offline regressziós tesztek készültek.
+
 ## 0.1.4 – helyi felismerés és ellenőrzött vezérlések
 
 A gyorskeresés az igazolt helyi átjáróval kezd, egyértelmű helyi IPv4-forráshoz köti az anonim lekéréseket, és a pontos modelljelzés vagy az SRP-család mellett a TLS-tanúsítvány ujjlenyomatát is ellenőrzi (a két igazolt régi HTTP-modell kivételével). Az SRP-család nem pontos modemmodell. A teljes alhálózati keresés az adott, jóváhagyott helyi tartományban helyezi előre az átjárót; nincs tartománybővítés vagy jelszópróba. A Home Assistant háttérszálon tölti be a hitelesítéshez és az opcionális oldalsávhoz szükséges modulokat.

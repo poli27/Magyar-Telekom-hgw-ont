@@ -147,8 +147,6 @@ class Sagem5670OptionsFlow(OptionsFlow):
             if data.get(prefix+"_password_writable") is True:choices["password"]="Új Wi-Fi jelszó"
             if data.get(prefix+"_security_options"):
                 choices["security"]="Titkosítás"
-        if not self._guest and self._band==0 and data.get(prefix+"_steering_writable") is True:
-            choices["steering"]="Band Steering"
         if not choices:
             return self.async_abort(reason="guest_unavailable" if self._guest else "wifi_unavailable")
         if user_input is not None:
@@ -171,7 +169,7 @@ class Sagem5670OptionsFlow(OptionsFlow):
         field=self._field
         if field in ("ssid","password","security") and data.get(prefix+"_profile_writable") is not True:
             return self.async_abort(reason="guest_unavailable" if self._guest else "wifi_unavailable")
-        if field=="steering" and (self._band!=0 or data.get(prefix+"_steering_writable") is not True):
+        if field=="steering":
             return self.async_abort(reason="guest_unavailable" if self._guest else "wifi_unavailable")
         if field=="ssid":
             value_key=vol.Required("value",default=data.get(prefix+"_ssid") or "")
@@ -186,9 +184,6 @@ class Sagem5670OptionsFlow(OptionsFlow):
                 return self.async_abort(reason="guest_unavailable" if self._guest else "wifi_unavailable")
             value_key=vol.Required("value",default=data.get(prefix+"_security_value") if data.get(prefix+"_security_value") in options else options[0])
             validator=vol.In({v:{"PSK2":"WPA2-Personal (AES)"}.get(v,v) for v in options})
-        elif field=="steering":
-            value_key=vol.Required("value",default=data.get(prefix+"_steering_enabled") is True)
-            validator=bool
         else:
             return self.async_abort(reason="guest_unavailable" if self._guest else "wifi_unavailable")
         if user_input is not None:
