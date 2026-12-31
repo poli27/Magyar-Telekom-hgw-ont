@@ -800,6 +800,14 @@ class ReachabilityTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(result.status,status);self.assertEqual(result.code,code)
                 self.assertIsNone(result.evidence)
                 self.assertNotIn("SECRET",repr(result));self.assertNotIn("192.0.2.99",repr(result))
+    def test_pg2380_t12_login_page_public_probe(self):
+        def read(host,port,path,deadline,pin=None,**kwargs):
+            if port==443 and path=="/login":
+                return b"<html><title>Kaon PG2380G</title></html>","a"*64
+            return None,"a"*64 if port==443 else None
+        with patch.object(probe,"read_public",side_effect=read):
+            evidence=probe.probe("192.168.50.10")
+            self.assertEqual(evidence.model,"kaon_pg2380g")
     def test_actual_probe_records_public_response_not_model_assumption(self):
         with patch.object(probe,"read_public",return_value=(None,None)) as public:
             evidence=probe.probe("192.168.50.10")
@@ -914,7 +922,7 @@ class Fast3896PublicVariants(unittest.TestCase):
             with patch.object(probe,"read_public",side_effect=read):
                 result=probe.probe(HOST)
             self.assertIsNone(result.model)
-            self.assertTrue(all(p in probe.PATHS for p in seen))
+            self.assertTrue(all(p in probe.PATHS or p=="/login" for p in seen))
         body=b'<title>Sagemcom</title><script src="js/config.js?abcdef0123456789"></script>'
         def wrong(host,port,path,deadline,pin=None):
             return (body,PIN) if port==443 and path=="/2.0/gui/" else (b"other model config",PIN) if port==443 and "config.js?" in path else (None,PIN if port==443 else None)

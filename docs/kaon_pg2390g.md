@@ -2,7 +2,7 @@
 
 # KAON PG2390G – Home Assistant
 
-**Közös kiadás:** 0.1.5 · **Típus:** Optikai ONT · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
+**Közös kiadás:** 0.1.6 · **Típus:** Optikai ONT · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
 
 Optikai adatok, kétsávos Wi-Fi és vendéghálózat, Band Steering, porttovábbítás, DMZ; a vezérlések igazolt firmware- és üzemmódkorlátokhoz kötöttek.
 

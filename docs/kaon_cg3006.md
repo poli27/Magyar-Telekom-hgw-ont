@@ -2,7 +2,7 @@
 
 # KAON CG3006 DOCSIS – Home Assistant
 
-**Közös kiadás:** 0.1.5 · **Típus:** DOCSIS 3.1 · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
+**Közös kiadás:** 0.1.6 · **Típus:** DOCSIS 3.1 · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
 
 DOCSIS diagnosztika, Wi-Fi profilok, Band Steering, karbantartás.
 

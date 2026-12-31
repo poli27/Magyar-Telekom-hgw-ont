@@ -171,7 +171,7 @@ def discover_pin(host):
 
 def read_public(host, port, path, deadline, pin=None, *, source_address=None):
     cable_asset=port==443 and isinstance(path,str) and _CABLE_ASSET.fullmatch(path)
-    if not private_ipv4(host) or port not in (80,443) or (path not in (*PATHS,SCRIPT,SRP_SCRIPT) and not cable_asset):
+    if not private_ipv4(host) or port not in (80,443) or (path not in (*PATHS,SCRIPT,SRP_SCRIPT) and not cable_asset and not (port==443 and path=="/login")):
         raise ProbeError("Unsupported public query")
     seconds = min(1.5, deadline - monotonic())
     if seconds <= 0:
@@ -236,6 +236,16 @@ def probe(host, *, source_address=None, ports=(443,80), deadline=None):
                 responded=True
                 if observed:
                     pin = observed
+                # T12 redirects to /login. Probe only a TLS interface that
+                # already supplied a certificate and no exact root identity.
+                if port==443 and path=="/" and pin and body is None:
+                    try:
+                        login,observed_login=read(host,port,"/login",deadline,pin)
+                        if observed_login and observed_login!=pin:raise PinChanged("Certificate changed during public probe")
+                        if login is not None and public_page(login).models=={"kaon_pg2380g"}:
+                            found.add("kaon_pg2380g")
+                    except PinChanged:raise
+                    except ProbeError:pass
                 if body is None:
                     continue
                 page = public_page(body)

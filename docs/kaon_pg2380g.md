@@ -2,7 +2,9 @@
 
 # KAON PG2380G Tuning Box ONT – Home Assistant
 
-**Közös kiadás:** 0.1.5 · **Típus:** XGS-PON · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
+**Közös kiadás:** 0.1.6 · **Típus:** XGS-PON · [Az összes támogatott modem](https://github.com/poli27/Magyar-Telekom-hgw-ont)
+
+**MT-MD6-t12:** a 0.1.6 kiadásban a natív belépés, modell- és firmware-azonosítás, valamint az üzemidő olvasása támogatott. A 2026-12-31-i közösségi hardverteszt igazolta a csatlakozást. Ezen a firmware-en a lenti, korábbi firmware-hez tartozó vezérlések és további adatok egyelőre nem támogatottak.
 
 Optikai adatok, háromsávos Wi-Fi és vendéghálózat, Band Steering, porttovábbítás, DMZ, karbantartás.
 

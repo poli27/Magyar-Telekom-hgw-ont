@@ -5,10 +5,14 @@ from hashlib import sha256
 from hmac import compare_digest
 from http.client import HTTPSConnection,HTTPException
 from urllib.parse import urlencode
+from urllib.request import Request
+from http.cookiejar import CookieJar
+from types import SimpleNamespace
 import ipaddress,json,re,socket,ssl,threading,time
 from .clients import parse_clients
 from .nat import NatError,parse_mappings,valid_rule,valid_dmz,overlap
 AUTH="/api/v1/auth/token";BATCH="/seBatch";COMMANDS="/commands"
+T12_CHALLENGE="/api/beta/int/auth/challenge";T12_AUTH="/api/beta/int/auth/token";T12_DASH="/api/int/dashboard"
 CLIENTS="Device.Hosts.Host."
 NAT="Device.NAT.PortMapping."
 DMZ="Device.Firewall.DMZ.1."
@@ -176,6 +180,7 @@ class KaonClient:
         self.host=host;self.user=username;self._password=password;self.fingerprint=fingerprint.lower()
         self.expected_id=expected_id.lower() if expected_id else None
         self._lock=threading.RLock();self._token=None;self._reset_pending=False;self._pause_until=0.0
+        self._t12=False;self._cookies=CookieJar()
 
     def _http(self,method,path,body=None):
         nat_delete=method=="DELETE" and isinstance(path,str) and bool(re.fullmatch(re.escape(DELETE_PREFIX)+r"[1-9][0-9]{0,5}\.",path)) and body is None
@@ -209,9 +214,57 @@ class KaonClient:
         except (OSError,HTTPException,ValueError):raise KaonError("Modem connection failed") from None
         finally:c.close()
 
+    def _t12_request(self,method,path,body=None):
+        # One pinned local origin, explicit read/auth/logout endpoints only.
+        if (method,path) not in (("GET",T12_CHALLENGE),("POST",T12_AUTH),("GET",T12_DASH),("DELETE",AUTH)):
+            raise FormUnavailable("Unsupported T12 operation")
+        if method=="GET" and body is not None or path==T12_DASH and not self._t12:
+            raise FormUnavailable("Unverified T12 session")
+        h={"Accept":"application/json","Connection":"close","Origin":"https://"+self.host,"Referer":"https://"+self.host+"/login"}
+        if body is not None:h["Content-Type"]="application/x-www-form-urlencoded" if path==T12_AUTH else "application/json"
+        request=Request("https://"+self.host+path,data=body,headers=h,method=method)
+        self._cookies.add_cookie_header(request)
+        c=_Pinned(self.host,self.fingerprint)
+        try:
+            c.request(method,path,body,dict(request.header_items()))
+            r=c.getresponse()
+            self._cookies.extract_cookies(SimpleNamespace(info=lambda:r.headers),request)
+            raw=r.read(MAX_BODY+1)
+            if len(raw)>MAX_BODY:raise KaonError("Response too large")
+            try:data=json.loads(raw)
+            except (ValueError,UnicodeError):data=None
+            return r.status,data
+        except KaonError:raise
+        except (OSError,HTTPException,ValueError):raise KaonError("Modem connection failed") from None
+        finally:c.close()
+
+    def _login_t12(self):
+        self._cookies=CookieJar();self._t12=False
+        status,raw=self._t12_request("GET",T12_CHALLENGE)
+        if status in (401,403,404,405,501):return False
+        if status!=200:raise KaonError("Unexpected challenge status")
+        if raw is None or isinstance(raw,dict) and not {"challenge","expires_in"}&raw.keys():return False
+        if not isinstance(raw,dict) or not re.fullmatch(r"[a-zA-Z0-9]{32}",str(raw.get("challenge",""))) or type(raw.get("expires_in")) is not int or not 0<raw["expires_in"]<=3600:
+            raise KaonError("Invalid challenge response")
+        transformed=sha256((raw["challenge"]+self._password).encode("utf-8")).hexdigest()
+        body=urlencode({"username":self.user,"password":transformed}).encode("utf-8")
+        status,answer=self._t12_request("POST",T12_AUTH,body)
+        if status in (401,403):raise AuthenticationError("Modem declined authorization")
+        if status!=200 or not isinstance(answer,dict) or any(type(answer.get(k)) is not int or answer[k]<=0 for k in ("expires_in","expires_noaction")):
+            raise AuthenticationError("Unverified login response")
+        self._t12=True
+        return True
+
+    def _login_write(self):
+        self._login()
+        if self._t12:
+            self.close()
+            raise FormUnavailable("MT-MD6-t12 login test is read-only")
+
     def _login(self):
         if self._reset_pending or time.monotonic()<self._pause_until:raise KaonError("Maintenance pending")
         self._token=None
+        if self._login_t12():return
         raw=self._http("POST",AUTH)
         if not isinstance(raw,dict) or str(raw.get("token_type","")).lower()!="bearer":
             raise AuthenticationError("Unverified login response")
@@ -221,6 +274,10 @@ class KaonClient:
         self._token=token
 
     def close(self):
+        if self._t12:
+            try:self._t12_request("DELETE",AUTH,b"{}")
+            except KaonError:pass
+            finally:self._t12=False;self._cookies=CookieJar()
         if self._token:
             try:self._http("DELETE",AUTH,{})
             except KaonError:pass
@@ -258,6 +315,19 @@ class KaonClient:
         return out
 
     def _identity(self):
+        if self._t12:
+            status,data=self._t12_request("GET",T12_DASH)
+            if status in (401,403):raise AuthenticationError("Modem declined authorization")
+            router=data.get("RouterStatus") if isinstance(data,dict) else None
+            if status!=200 or not isinstance(router,dict) or router.get("ModelName")!="Kaon PG2380G" or router.get("SoftwareVersion")!="MT-MD6-t12":
+                raise KaonError("Not a verified PG2380G MT-MD6-t12")
+            serial=router.get("SerialNumber")
+            if not isinstance(serial,str) or not re.fullmatch(r"[a-zA-Z0-9_-]{4,80}",serial):raise KaonError("Invalid device identity")
+            identity=serial.lower()
+            if self.expected_id is not None and not compare_digest(identity,self.expected_id):raise KaonError("Modem serial mismatch")
+            out={"model":"Kaon PG2380G","vendor":"Kaon","device_id":identity,"firmware":"MT-MD6-t12","pg2380_t12":True}
+            _put(out,"uptime",_number(router.get("UpTime")))
+            return out
         raw=self._get([INFO+p for p in ("ModelName","Manufacturer","SerialNumber","SoftwareVersion","HardwareVersion","UpTime")])
         model=raw.get(INFO+"ModelName")
         vendor=raw.get(INFO+"Manufacturer")
@@ -277,6 +347,7 @@ class KaonClient:
             self._login()
             try:
                 out=self._identity()
+                if self._t12:return out
                 paths=list(READ_PATHS-set(INFO+k for k in ("ModelName","Manufacturer","SerialNumber","SoftwareVersion","HardwareVersion","UpTime")))
                 raw=self._get(paths)
                 _put(out,"pon_status",_text(raw.get(PON)))
@@ -414,7 +485,7 @@ class KaonClient:
         pref=("wifi_24_guest","wifi_5_guest","wifi_6_guest")[band]
         ap=GUEST_APS[band];ssid=GUEST_SSIDS[band];key=GUEST_KEYS[band]+"KeyPassphrase"
         with self._lock:
-            self._login()
+            self._login_write()
             try:
                 self._identity()
                 paths=[MODE]+[p for p in GUEST_READS if p.startswith(ap) or p==ssid+"SSID"]
@@ -492,7 +563,7 @@ class KaonClient:
         if band not in (0,1,2):raise FormUnavailable("Invalid Wi-Fi band")
         pref=("wifi_24","wifi_5","wifi_6")[band]
         with self._lock:
-            self._login()
+            self._login_write()
             try:
                 self._identity()
                 raw=self._fresh_wifi()
@@ -574,7 +645,7 @@ class KaonClient:
     def system_action(self,action,confirmed):
         if confirmed is not True or action not in MAINTENANCE:raise FormUnavailable("Unverified maintenance action or confirmation required")
         with self._lock:
-            self._login();submitted=False
+            self._login_write();submitted=False
             try:
                 self._identity()
                 command=MAINTENANCE[action]
@@ -594,7 +665,7 @@ class KaonClient:
     def change_port_forward(self,action,rule):
         if action not in ("add","delete") or not isinstance(rule,dict):raise FormUnavailable("Unsupported mapping operation")
         with self._lock:
-            self._login()
+            self._login_write()
             try:
                 self._identity()
                 raw=self._get([MODE,LANIP,LANMASK,NAT])
@@ -647,7 +718,7 @@ class KaonClient:
     def change_dmz(self,data,confirmed):
         if confirmed is not True:raise FormUnavailable("DMZ requires explicit confirmation")
         with self._lock:
-            self._login()
+            self._login_write()
             try:
                 self._identity()
                 raw=self._get([MODE,LANIP,LANMASK,DMZ_DEST,DMZ_ENABLE])

@@ -6,10 +6,33 @@ api=importlib.import_module("kaon_pg2380g.api")
 class Test(unittest.TestCase):
  def setUp(self):self.c=api.KaonClient("192.168.10.1","admin","MockPassphrase","a"*64,expected_id="serialtest")
  def test_login_logout(self):
-  with patch.object(self.c,"_http",return_value={"token_type":"bearer","access_token":"syntheticToken","expires_in":300}) as h:
+  with patch.object(self.c,"_t12_request",return_value=(404,None)),patch.object(self.c,"_http",return_value={"token_type":"bearer","access_token":"syntheticToken","expires_in":300}) as h:
    self.c._login();self.assertEqual(self.c._token,"syntheticToken")
    self.c.close();self.assertIsNone(self.c._token)
    self.assertEqual(h.call_args_list[-1].args,("DELETE",api.AUTH,{}))
+ def test_t12_login_identity_and_no_legacy_commands(self):
+  nonce="ABCDEFGHIJKLMNOPQRSTUVWXYZ123456"
+  calls=[]
+  def req(method,path,body=None):
+   calls.append((method,path,body))
+   if path==api.T12_CHALLENGE:return 200,{"expires_in":60,"challenge":nonce}
+   if path==api.T12_AUTH:return 200,{"expires_noaction":60,"expires_in":3600}
+   if path==api.T12_DASH:return 200,{"RouterStatus":{"ModelName":"Kaon PG2380G","SoftwareVersion":"MT-MD6-t12","SerialNumber":"SerialTest","UpTime":42}}
+   if path==api.AUTH:return 204,None
+   raise AssertionError("Unexpected endpoint")
+  with patch.object(self.c,"_t12_request",side_effect=req),patch.object(self.c,"_http") as legacy:
+   out=self.c.poll()
+   self.assertEqual(out["device_id"],"serialtest");self.assertEqual(out["firmware"],"MT-MD6-t12")
+   self.assertIs(out["pg2380_t12"],True)
+   self.assertEqual([x[:2] for x in calls],[("GET",api.T12_CHALLENGE),("POST",api.T12_AUTH),("GET",api.T12_DASH),("DELETE",api.AUTH)])
+   self.assertEqual(calls[1][2],api.urlencode({"username":"admin","password":api.sha256((nonce+"MockPassphrase").encode()).hexdigest()}).encode())
+   with self.assertRaises(api.FormUnavailable):self.c.system_action("system_reboot",True)
+   legacy.assert_not_called()
+  self.assertFalse(self.c._t12)
+ def test_t12_rejected_login_not_retried(self):
+  with patch.object(self.c,"_t12_request",side_effect=[(200,{"expires_in":60,"challenge":"ABCDEFGHIJKLMNOPQRSTUVWXYZ123456"}),(401,None)]) as req,patch.object(self.c,"_http") as legacy:
+   with self.assertRaises(api.AuthenticationError):self.c._login()
+   self.assertEqual(req.call_count,2);legacy.assert_not_called()
  def test_exact_leaf_and_status(self):
   path=api.INFO+"ModelName"
   raw={path:{"requested_path":path,"status":200,"action":"Get","response":{"Device":{"DeviceInfo":{"ModelName":"Kaon PG2380G","SerialNumber":"mock"}}}}}

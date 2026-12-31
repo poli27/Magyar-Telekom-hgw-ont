@@ -21,7 +21,7 @@ from .dashboard_data import describe_entity,channel_rows,interfaces,measurements
 _LOGGER=logging.getLogger(__name__)
 _KEY=f"{DOMAIN}.sidebar"
 _PATHS=("telekom-hgw-ont","telekom-hgw-ont-modems","telekom-hgw-ont-monitor")
-_ASSET="/telekom_hgw_ont_assets/panel-0.1.5.js"
+_ASSET="/telekom_hgw_ont_assets/panel-0.1.6.js"
 
 @dataclass
 class PanelState:
@@ -59,7 +59,7 @@ async def async_add_entry(hass,entry):
                 await panel_custom.async_register_panel(hass,frontend_url_path=path,
                     webcomponent_name="telekom-hgw-ont-panel",sidebar_title="Telekom HGW és ONT",
                     sidebar_icon="mdi:router-network",module_url=_ASSET,require_admin=True,
-                    config={"version":"0.1.5"})
+                    config={"version":"0.1.6"})
             except ValueError:
                 # Another integration may register the same route during startup.
                 continue
@@ -131,7 +131,7 @@ def build_snapshot(hass):
           "measurements":measurements(raw),"events":documents_log(raw),
           "nat_rules":nat_rules(raw) if model!="sagemcom_fast3896" or ((raw.get("network") or {}).get("mode")=="router" and (raw.get("network") or {}).get("bridge_mode")=="OFF") else None,
           "clients":client_snapshot(raw,model,age,pending)})
-    return {"entries":output,"version":"0.1.5"}
+    return {"entries":output,"version":"0.1.6"}
 
 @websocket_api.websocket_command({"type":f"{DOMAIN}/dashboard"})
 @websocket_api.require_admin

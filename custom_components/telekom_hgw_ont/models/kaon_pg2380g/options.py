@@ -35,7 +35,7 @@ class KaonOptionsFlow(OptionsFlow):
 
     async def async_step_init(self,user_input=None) -> ConfigFlowResult:
         choices=["interval","reconnect"]
-        if not self.config_entry.options.get(CONF_RESET_PENDING):
+        if not self.config_entry.options.get(CONF_RESET_PENDING) and self._data().get("pg2380_t12") is not True:
             choices += ["wifi_24","wifi_5","wifi_6","guest_24","guest_5","guest_6","reboot","factory_reset"]
             if self._data().get("port_forward_available") is True:choices.append("port_forward")
             if self._data().get("dmz_writable") is True:choices.append("dmz")

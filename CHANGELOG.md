@@ -1,5 +1,9 @@
 # Változásnapló
 
+## 0.1.6
+- Kaon PG2380G (MT-MD6-t12): az új firmware natív bejelentkezése és az eszközazonosítás támogatása. A 2026-12-31-i közösségi hardverteszten a csatlakozás sikeres volt.
+- Ennél a firmware-nél a modell, firmware és üzemidő olvasható; a beállításmódosítások nem részei a kiadásnak. A korábbi firmware-ek támogatása változatlan.
+
 ## 0.1.5
 - F@st 5655v2: a natív XMO_AUTHENTICATION_ERR (16777223) felismerése a kérés szintű általános hiba előtt; hibás jelszó esetén újrahitelesítés. A munkamenetkorlát külön hibakategória marad.
 - F@st 5670: a Band Steering csak olvasható, mindkét irányú írás letiltva a nem igazolt bekapcsolás miatt. Az állapotérzékelő megmarad.

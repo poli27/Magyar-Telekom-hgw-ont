@@ -6,6 +6,10 @@
 
 **Egy integráció, kilenc HGW- és ONT-típus.** Egyetlen telepítésből több külön modem is felvehető. A Home Assistant helyi hálózatán lekérdezi az adott eszköz saját natív kezelőfelületét; ahol igazolt, beállításokat is módosíthat. Független, magyar nyelvű közösségi projekt, nem hivatalos Telekom termék.
 
+## 0.1.6 – PG2380G firmware-támogatás
+
+A Kaon PG2380G MT-MD6-t12 firmware bejelentkezése közösségi hardverteszten sikeres volt. Az új firmware-rel a modell, firmware és üzemidő olvasása támogatott; a vezérlések ezen a firmware-en nem elérhetők. [Részletek](docs/kaon_pg2380g.md).
+
 ## 0.1.5 – HACS-felülvizsgálati javítások
 
 Az F@st 5655v2 elutasított hitelesítése új jelszó megadását kéri kapcsolat-hiba helyett. Az F@st 5670 Band Steering állapota csak olvasható, mert a bekapcsolás hardveres visszaellenőrzése nem sikerült. A két módosításhoz offline regressziós tesztek készültek.
