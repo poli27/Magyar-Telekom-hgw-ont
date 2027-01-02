@@ -6,6 +6,10 @@
 
 **Egy integráció, kilenc HGW- és ONT-típus.** Egyetlen telepítésből több külön modem is felvehető. A Home Assistant helyi hálózatán lekérdezi az adott eszköz saját natív kezelőfelületét; ahol igazolt, beállításokat is módosíthat. Független, magyar nyelvű közösségi projekt, nem hivatalos Telekom termék.
 
+## 0.1.7 – Wi-Fi és diagnosztika
+
+A [változásnapló](CHANGELOG.md) felsorolja a támogatott Band Steering műveleteket. Gyári visszaállításkor pipáld ki a megerősítést, és írd be pontosan a RESET szót. A művelet törölheti az egyéni beállításokat.
+
 ## 0.1.6 – PG2380G firmware-támogatás
 
 KAON PG2380G MT-MD6-t12: modell-, firmware- és üzemidő-olvasás. További funkciók ezen a firmware-en még nem támogatottak.

@@ -41,6 +41,8 @@ def _valid_write(pair,args):
     if pair==("uci","set"):
         if set(args)!={"config","type","section","values"} or args["config"]!="wireless":return False
         section=args["section"];values=args["values"]
+        if args["type"]=="wifi-device":
+            return section in ("radio0","radio1") and values=={"disabled":"0"}
         if args["type"]!="wifi-iface" or section not in ("default_radio0","default_radio1") or not isinstance(values,dict):return False
         if set(values)!={"ssid","key","encryption"}:return False
         try:return valid_ssid(values["ssid"]) and values["encryption"] in SAFE_MODES and valid_key(decrypt_key(values["key"]))
@@ -241,6 +243,16 @@ class KaonClient:
             out[prefix+"_radio_writable"]=False
         return out
 
+    @staticmethod
+    def _same_profiles(before,after):
+        for i in (0,1):
+            a=main_profile(before,i);b=main_profile(after,i)
+            if not a or not b or a.get("ssid")!=b.get("ssid") or a.get("encryption")!=b.get("encryption"):return False
+            try:
+                if not compare_digest(decrypt_key(a.get("key")),decrypt_key(b.get("key"))):return False
+            except WifiError:return False
+        return True
+
     def _apply(self):
         if self._ubus("uci","commit",{"config":"wireless"},write=True).get("status")!="ok":
             raise MutationUncertain("Commit not verified")
@@ -254,7 +266,7 @@ class KaonClient:
         with self._lock:
             self._login()
             try:
-                self._identity(True)
+                identity=self._identity(True)
                 ifaces,radios,bridge=self._wireless()
                 state=self._wifi_controls(ifaces,radios,bridge,True)
                 if field=="steering" and band==0 and state.get(pref+"_steering_writable") and type(wanted) is bool:
@@ -270,7 +282,25 @@ class KaonClient:
                         try:
                             if not compare_digest(decrypt_key(p0.get("key")),decrypt_key(p1.get("key"))):raise FormUnavailable("Wi-Fi profiles must share a valid key")
                         except WifiError:raise FormUnavailable("Wi-Fi credential not verified") from None
+                        if len(radios)!=2 or any(r["values"].get("disabled") not in ("0","1") for r in radios):
+                            raise FormUnavailable("Radio state unknown")
+                        disabled=[i for i,r in enumerate(radios) if r["values"]["disabled"]=="1"]
+                        if disabled and (identity.get("cm_software_version")!="1.01.41" or
+                                any(r["values"].get("band")!=band_name for r,band_name in zip(radios,("2g","5g")))):
+                            raise FormUnavailable("Radio control not verified")
                     try:
+                        if wanted and disabled:
+                            for i in disabled:
+                                payload={"config":"wireless","type":"wifi-device","section":"radio"+str(i),"values":{"disabled":"0"}}
+                                ack=self._ubus("uci","set",payload,write=True)
+                                if not isinstance(ack,dict) or ack.get("status")!="ok":raise MutationUncertain("Radio not acknowledged")
+                            self._apply()
+                            time.sleep(.5)
+                            updated,devices,mode=self._wireless()
+                            if (not bridge_off(mode) or len(devices)!=2 or any(not isinstance(r,dict) or not isinstance(r.get("values"),dict)
+                                    or r["values"].get("disabled")!="0" or r["values"].get("bandsteering")!="0" for r in devices)
+                                    or not self._same_profiles(ifaces,updated)):
+                                raise MutationUncertain("Radio verification failed")
                         reply=self._ubus("bcmwifi","bandsteering",{"enable":flag},write=True)
                         if not isinstance(reply,dict) or reply.get("status")!="ok" or str(reply.get("bandsteering"))!=flag:
                             raise MutationUncertain("Steering command unverified")
@@ -278,11 +308,19 @@ class KaonClient:
                         if not isinstance(reply,dict) or reply.get("status")!="ok":raise MutationUncertain("Wi-Fi apply unverified")
                         time.sleep(0.5)
                         back_ifaces,back_radios,_=self._wireless()
-                        if any(not isinstance(r,dict) or not isinstance(r.get("values"),dict) or r["values"].get("bandsteering")!=flag for r in back_radios):
+                        if len(back_radios)!=2 or any(not isinstance(r,dict) or not isinstance(r.get("values"),dict)
+                                or r["values"].get("bandsteering")!=flag or (wanted and r["values"].get("disabled")!="0") for r in back_radios):
                             raise MutationUncertain("Steering readback unverified")
                         if wanted:
                             a=main_profile(back_ifaces,0);b=main_profile(back_ifaces,1)
-                            if not a or not b or a.get("ssid")!=b.get("ssid"):raise MutationUncertain("Merged SSIDs not verified")
+                            if not a or not b or not valid_ssid(a.get("ssid")) or a.get("ssid")!=b.get("ssid"):
+                                raise MutationUncertain("Merged SSIDs not verified")
+                            for profile in (a,b):
+                                if profile.get("encryption")!=p0.get("encryption"):raise MutationUncertain("Encryption changed")
+                                try:
+                                    if not compare_digest(decrypt_key(profile.get("key")),decrypt_key(p0.get("key"))):
+                                        raise MutationUncertain("Profile changed")
+                                except WifiError:raise MutationUncertain("Profile unverified") from None
                         return True
                     except KaonError:raise MutationUncertain("Steering save uncertain; do not retry") from None
                 if field not in ("ssid","password","security") or not state.get(pref+"_profile_writable"):

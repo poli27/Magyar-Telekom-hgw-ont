@@ -235,6 +235,28 @@ class SupportPrivacy(unittest.IsolatedAsyncioTestCase):
         support.clear(h,a);self.assertEqual(support.history(h,a),[])
         self.assertEqual(len(support.history(h,b)),1)
 
+    def test_cm_version_and_steering_export(self):
+        clean=importlib.import_module(pkg+".diagnostics").safe_technical_values
+        self.assertEqual(clean("kaon_cg3006",{"cm_software_version":"1.01.41","firmware":"private"}),{"cm_software_version":"1.01.41"})
+        self.assertEqual(clean("kaon_cg3006",{"cm_software_version":"private"}),{})
+        self.assertEqual(clean("sagemcom_fast3896",{"main_control_steering":False,"network":{"wifi24_enable":True,"wifi5_enable":"private"}}),
+                         {"wifi_24_steering_enabled":False,"wifi_24_radio_enabled":True})
+
+    async def test_wifi_log_uses_fixed_names_only(self):
+        support=importlib.import_module(pkg+".support_log")
+        a=entry("a","kaon_cg3006");h=hass([a])
+        class C:
+            hass=h
+            entry=a
+            @support.log_operation("wifi")
+            async def change(self,band,field,wanted):return "uncertain"
+        await C().change(1,"password","NEVER_EXPORT")
+        await C().change(0,"NEVER_EXPORT","NEVER_EXPORT")
+        events=support.history(h,a)
+        self.assertEqual(events[0]["operation"],"wifi_password_5")
+        self.assertNotIn("operation",events[1])
+        self.assertNotIn("NEVER_EXPORT",str(events))
+
     async def test_runtime_operation_records_only_safe_outcome(self):
         support=importlib.import_module(pkg+".support_log")
         a=entry("a","kaon_pg2390g");h=hass([a])

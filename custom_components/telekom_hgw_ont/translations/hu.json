@@ -332,7 +332,8 @@
           "sagemcom_fast3896__dmz": "DMZ",
           "sagemcom_fast3896__guest24_ssid": "Vendég Wi-Fi 2,4 GHz neve",
           "sagemcom_fast3896__guest5_ssid": "Vendég Wi-Fi 5 GHz neve",
-          "sagemcom_fast3896__reconnect": "Újracsatlakozás / aktuális belépési adatok"
+          "sagemcom_fast3896__reconnect": "Újracsatlakozás / aktuális belépési adatok",
+          "sagemcom_fast3896__shared_password": "Közös Wi-Fi-jelszó"
         }
       },
       "sagemcom_fast3896__polling": {
@@ -396,7 +397,7 @@
       },
       "sagemcom_fast3896__band_steering": {
         "title": "Band Steering",
-        "description": "A bekapcsolás egyesítheti a két Wi-Fi sáv beállításait. A Wi-Fi-kapcsolat megszakadhat.",
+        "description": "A bekapcsolás egyesítheti a két Wi-Fi sáv beállításait. A Wi-Fi-kapcsolat megszakadhat. A Band Steering bekapcsolása mindkét támogatott Wi-Fi-sávot bekapcsolja.",
         "data": {
           "new_value": "Band Steering bekapcsolva",
           "confirm": "Megerősítem, hogy módosítani szeretném"
@@ -406,7 +407,8 @@
         "title": "Gyári visszaállítás",
         "description": "FIGYELEM: Ez nem újraindítás! Minden egyéni Wi-Fi-, adminisztrátori és internetbeállítás törlődhet. A modem újraindul, az internet- és telefonkapcsolat megszakadhat. A művelet nem vonható vissza.",
         "data": {
-          "confirm": "Tudomásul veszem, hogy minden egyéni beállítás törlődik."
+          "confirm": "Tudomásul veszem, hogy minden egyéni beállítás törlődik.",
+          "reset_word": "A törléshez írd be, hogy RESET"
         }
       },
       "sagemcom_fast3896__port_forward": {
@@ -520,7 +522,7 @@
       },
       "technicolor_fga2233__wifi_24": {
         "title": "Wi-Fi 2,4 GHz beállítások",
-        "description": "Válaszd ki a módosítandó, firmware által támogatott beállítást. A Band Steering a 2,4 és 5 GHz-es hálózatokat egyesíti.",
+        "description": "Válaszd ki a módosítandó, firmware által támogatott beállítást. A Band Steering a 2,4 és 5 GHz-es hálózatokat egyesíti. A Band Steering bekapcsolása mindkét támogatott Wi-Fi-sávot bekapcsolja.",
         "data": {
           "setting": "Módosítandó beállítás"
         }
@@ -551,7 +553,8 @@
         "title": "FIGYELEM: gyári visszaállítás",
         "description": "A(z) {host} ONT összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
         "data": {
-          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását.",
+          "reset_word": "A törléshez írd be, hogy RESET"
         }
       },
       "technicolor_fga2233__reconnect": {
@@ -644,7 +647,8 @@
         "title": "FIGYELEM: gyári visszaállítás",
         "description": "A(z) {host} ONT összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
         "data": {
-          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását.",
+          "reset_word": "A törléshez írd be, hogy RESET"
         }
       },
       "vantiva_fga2235__reconnect": {
@@ -706,7 +710,7 @@
       },
       "kaon_cg3000__wifi_24": {
         "title": "Wi-Fi 2,4 GHz beállítások",
-        "description": "Válaszd ki a módosítandó, firmware által támogatott beállítást. A Band Steering a 2,4 és 5 GHz-es hálózatokat egyesíti. Biztonságosan csak a firmware-ben igazolt WPA2-Personal (PSK2/AES) mód támogatott.",
+        "description": "Válaszd ki a módosítandó, firmware által támogatott beállítást. A Band Steering a 2,4 és 5 GHz-es hálózatokat egyesíti. Biztonságosan csak a firmware-ben igazolt WPA2-Personal (PSK2/AES) mód támogatott. A Band Steering bekapcsolása mindkét támogatott Wi-Fi-sávot bekapcsolja.",
         "data": {
           "setting": "Módosítandó beállítás"
         }
@@ -737,7 +741,8 @@
         "title": "FIGYELEM: gyári visszaállítás",
         "description": "A(z) {host} modem összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
         "data": {
-          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását.",
+          "reset_word": "A törléshez írd be, hogy RESET"
         }
       },
       "kaon_cg3000__reconnect": {
@@ -834,7 +839,7 @@
       },
       "kaon_cg3006__wifi_24": {
         "title": "Wi-Fi 2,4 GHz beállítások",
-        "description": "Csak router módban, a Band Steering kikapcsolása után módosítható külön a 2,4/5 GHz profil. Engedélyezett WPA2, WPA3 és vegyes WPA2/WPA3 mód; a meglévő érvényes jelszót megőrizzük. A Band Steering átírhatja az SSID-ket. A váltás csak egyező titkosítású és jelszavú profilokkal engedélyezett. Vezetékes hozzáférés javasolt.",
+        "description": "Csak router módban, a Band Steering kikapcsolása után módosítható külön a 2,4/5 GHz profil. Engedélyezett WPA2, WPA3 és vegyes WPA2/WPA3 mód; a meglévő érvényes jelszót megőrizzük. A Band Steering átírhatja az SSID-ket. A váltás csak egyező titkosítású és jelszavú profilokkal engedélyezett. Vezetékes hozzáférés javasolt. A Band Steering bekapcsolása mindkét támogatott Wi-Fi-sávot bekapcsolja.",
         "data": {
           "setting": "Módosítandó beállítás"
         }
@@ -865,7 +870,8 @@
         "title": "FIGYELEM: gyári visszaállítás",
         "description": "A(z) {host} modem összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
         "data": {
-          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását.",
+          "reset_word": "A törléshez írd be, hogy RESET"
         }
       },
       "kaon_cg3006__reconnect": {
@@ -941,7 +947,8 @@
         "title": "FIGYELEM: gyári visszaállítás",
         "description": "A(z) {host} modem összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
         "data": {
-          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását.",
+          "reset_word": "A törléshez írd be, hogy RESET"
         }
       },
       "kaon_pg2380g__reconnect": {
@@ -1108,7 +1115,8 @@
         "title": "FIGYELEM: gyári visszaállítás",
         "description": "A(z) {host} modem összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot. KÍSÉRLETI: a tesztelt firmware webes felülete beállításmódosításkor és módosítás nélkül is megszakadt; a parancs eredménye nem mindig igazolható. Csak vezetékes helyi kapcsolatról, közvetlenül felügyelve használd. Nincs automatikus ismételt írás.",
         "data": {
-          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását.",
+          "reset_word": "A törléshez írd be, hogy RESET"
         }
       },
       "kaon_pg2390g__reconnect": {
@@ -1261,7 +1269,8 @@
         "title": "FIGYELEM: gyári visszaállítás",
         "description": "A(z) {host} modem összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
         "data": {
-          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását.",
+          "reset_word": "A törléshez írd be, hogy RESET"
         }
       },
       "sagemcom_fast5670__reconnect": {
@@ -1407,7 +1416,8 @@
         "title": "FIGYELEM: gyári visszaállítás",
         "description": "A(z) {host} modem összes egyedi beállítása törlődhet (Wi-Fi, admin belépés, porttovábbítás, szolgáltatói kapcsolati beállítások), a kapcsolat megszakad. A gyári visszaállítás nem visszavonható. A parancs elküldése után a HA lekéréseit leállítjuk; a modem újrakonfigurálása és ellenőrzése után válaszd az Újracsatlakozás / új belépési adatok menüpontot.",
         "data": {
-          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását."
+          "ack": "Tudom, hogy a gyári visszaállítás minden konfigurációt törölhet, és kifejezetten kérem a végrehajtását.",
+          "reset_word": "A törléshez írd be, hogy RESET"
         }
       },
       "sagemcom_fast5655v2__reconnect": {
@@ -1543,6 +1553,14 @@
         "data": {
           "approve": "Jóváhagyom"
         }
+      },
+      "sagemcom_fast3896__shared_password": {
+        "title": "Közös Wi-Fi-jelszó",
+        "description": "Hálózat: {current_ssid}. Mindkét sáv jelszava megváltozik. Vezetékes kapcsolatról végezd. Adj meg 8–63 nyomtatható ASCII-karaktert. Utána próbáld ki az új jelszót.",
+        "data": {
+          "new_value": "Új Wi-Fi-jelszó",
+          "confirm": "Megerősítem, hogy módosítani szeretném"
+        }
       }
     },
     "error": {
@@ -1594,7 +1612,16 @@
       "sagemcom_fast5655v2__cannot_connect": "A modem nem érhető el.",
       "sagemcom_fast5655v2__isolation_required": "Erősítsd meg a modem elkülönített, ellenőrzött elérését.",
       "sagemcom_fast5655v2__nat_invalid": "A szabály adatai érvénytelenek vagy a cél nem a helyi alhálózaton van.",
-      "sagemcom_fast5655v2__dmz_invalid": "Érvénytelen célcím. Csak a helyi alhálózat másik privát IPv4-eszköze engedélyezett."
+      "sagemcom_fast5655v2__dmz_invalid": "Érvénytelen célcím. Csak a helyi alhálózat másik privát IPv4-eszköze engedélyezett.",
+      "sagemcom_fast3896__reset_word_required": "Írd be pontosan, hogy RESET.",
+      "technicolor_fga2233__reset_word_required": "Írd be pontosan, hogy RESET.",
+      "vantiva_fga2235__reset_word_required": "Írd be pontosan, hogy RESET.",
+      "kaon_cg3000__reset_word_required": "Írd be pontosan, hogy RESET.",
+      "kaon_cg3006__reset_word_required": "Írd be pontosan, hogy RESET.",
+      "kaon_pg2380g__reset_word_required": "Írd be pontosan, hogy RESET.",
+      "kaon_pg2390g__reset_word_required": "Írd be pontosan, hogy RESET.",
+      "sagemcom_fast5670__reset_word_required": "Írd be pontosan, hogy RESET.",
+      "sagemcom_fast5655v2__reset_word_required": "Írd be pontosan, hogy RESET."
     },
     "abort": {
       "sagemcom_fast3896__wifi_router_only": "A Wi-Fi beállításai csak egyértelműen igazolt router módban érhetők el. Aktív bridge vagy ismeretlen üzemmód esetén nem történik módosítás.",

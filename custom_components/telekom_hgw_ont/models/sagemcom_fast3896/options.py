@@ -87,6 +87,7 @@ class Fast3896OptionsFlow(OptionsFlow):
         if coordinator is not None and coordinator.last_update_success and router_mode((coordinator.data or {}).get("network") or {}):
             if (coordinator.data or {}).get("software_version")==VERIFIED_CONTROL_FIRMWARE:
                 choices.extend(["band_steering","factory_reset"])
+                if (coordinator.data or {}).get("main_control_steering") is True:choices.append("shared_password")
                 if (coordinator.data or {}).get("main_control_steering") is False:choices.extend(["wifi24_ssid","wifi24_security","wifi5_ssid","wifi5_security"])
         data=self._data()
         if data.get("port_forward_available"):choices.append("port_forward")
@@ -94,6 +95,9 @@ class Fast3896OptionsFlow(OptionsFlow):
         if (data.get("guest_0") or {}).get("writable"):choices.append("guest24_ssid")
         if (data.get("guest_1") or {}).get("writable"):choices.append("guest5_ssid")
         return self.async_show_menu(step_id="init",menu_options=choices)
+
+    async def async_step_shared_password(self,user_input=None):
+        return await self._wifi_profile("shared","password",user_input)
 
     async def async_step_wifi24_ssid(self, user_input=None):
         return await self._wifi_profile("wifi24", "ssid", user_input)
@@ -112,14 +116,15 @@ class Fast3896OptionsFlow(OptionsFlow):
         network = (getattr(coordinator, "data", None) or {}).get("network") or {}
         if coordinator is None or not coordinator.last_update_success or not router_mode(network):
             return self.async_abort(reason="wifi_router_only")
-        if field=="password" or (coordinator.data or {}).get("software_version")!=VERIFIED_CONTROL_FIRMWARE or (coordinator.data or {}).get("main_control_steering") is not False:
+        shared=band=="shared" and field=="password"
+        if (field=="password" and not shared) or (coordinator.data or {}).get("software_version")!=VERIFIED_CONTROL_FIRMWARE or (coordinator.data or {}).get("main_control_steering") is not shared:
             return self.async_abort(reason="wifi_unavailable")
         errors = {}
         if user_input is not None:
             value = user_input.get("new_value")
             if user_input.get("confirm") is not True:
                 errors["base"] = "wifi_confirm"
-            elif not wifi_profile_valid(band, field, value):
+            elif not wifi_profile_valid("wifi24" if shared else band, field, value):
                 errors["base"] = "wifi_invalid_value"
             else:
                 try:
@@ -151,7 +156,7 @@ class Fast3896OptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id=band + "_" + field, data_schema=data_schema,
             errors=errors,
-            description_placeholders={"current_ssid": str(network.get(band + "_ssid") or "—")},
+            description_placeholders={"current_ssid": str(network.get(("wifi24" if shared else band) + "_ssid") or "—")},
         )
 
     async def async_step_factory_reset(self, user_input=None):

@@ -64,6 +64,15 @@ def safe_technical_values(model,values):
     for key in ("firmware","software_version"):
         value=_version(values.get(key),_FIRMWARE.get(model,r"(?!)"))
         if value is not None:out[key]=value
+    if model in ("kaon_cg3006","kaon_cg3000"):
+        cm=_version(values.get("cm_software_version"),_FIRMWARE[model])
+        if cm is not None:out["cm_software_version"]=cm
+    if model=="sagemcom_fast3896":
+        if type(values.get("main_control_steering")) is bool:out["wifi_24_steering_enabled"]=values["main_control_steering"]
+        network=values.get("network")
+        if isinstance(network,dict):
+            for source,target in (("wifi24_enable","wifi_24_radio_enabled"),("wifi5_enable","wifi_5_radio_enabled")):
+                if type(network.get(source)) is bool:out[target]=network[source]
     hardware=_version(values.get("hardware_version"),r"[0-9]{1,3}(?:\.[0-9]{1,3}){0,2}|GCNT-R")
     if hardware is not None:out["hardware_version"]=hardware
     return out

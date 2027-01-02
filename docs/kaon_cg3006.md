@@ -4,6 +4,6 @@
 
 - DOCSIS csatornák, jelszint, SNR, rendszer- és hálózati adatok.
 - Wi-Fi profilok, SSID, jelszó, WPA2/WPA3 és Band Steering router módban.
-- A Wi-Fi rádió be/ki kapcsolása csak olvasható; újraindítás és gyári reset megerősítéssel.
+- Önálló rádiókapcsoló nincs. Az 1.01.41 kábelmodem-verzión a Band Steering bekapcsolásakor az integráció előbb visszakapcsolja és ellenőrzi a kikapcsolt rádiókat.
 
 [A közös integráció telepítése és hibabejelentés](../README.md)

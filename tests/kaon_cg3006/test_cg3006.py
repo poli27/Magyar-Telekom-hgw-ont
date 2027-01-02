@@ -73,6 +73,27 @@ class TestWrites(unittest.TestCase):
   self.ifaces={"values":{"default_radio0":{".type":"wifi-iface",".name":"default_radio0","device":"radio0","ifname":"wl0","ssid":"Mock24","encryption":"psk2","key":self.key},"default_radio1":{".type":"wifi-iface",".name":"default_radio1","device":"radio1","ifname":"wl1","ssid":"Mock5","encryption":"psk2","key":self.key}}}
   self.radios=[{"values":{"bandsteering":"0"}},{"values":{"bandsteering":"0"}}]
   self.bridge={"result":{"bridge":{"status":"off"}}}
+ def test_radio_write_guard(self):
+  p={"config":"wireless","type":"wifi-device","section":"radio0","values":{"disabled":"0"}}
+  for patch_values in [{"section":"radio2"},{"values":{"disabled":"1"}},{"values":{"disabled":"0","other":"1"}}]:
+   self.assertFalse(api._valid_write(("uci","set"),{**p,**patch_values}))
+ def test_radio_restart_before_merge(self):
+  for i,r in enumerate(self.radios):r["values"].update(disabled=str(i),band=("2g","5g")[i])
+  calls=[]
+  def ubus(path,method,args=None,**kwargs):
+   calls.append(method)
+   if method=="set":
+    self.assertTrue(api._valid_write((path,method),args))
+    self.assertEqual(args["section"],"radio1")
+    self.radios[1]["values"]["disabled"]="0"
+   if method=="bandsteering":
+    for r in self.radios:r["values"]["bandsteering"]="1"
+    self.ifaces["values"]["default_radio0"]["ssid"]="Mock5"
+    return {"status":"ok","bandsteering":"1"}
+   return {"status":"ok"}
+  with patch.object(self.c,"_login"),patch.object(self.c,"close"),patch.object(self.c,"_identity",return_value={"cm_software_version":"1.01.41"}),patch.object(self.c,"_wireless",return_value=(self.ifaces,self.radios,self.bridge)),patch.object(self.c,"_ubus",side_effect=ubus),patch.object(api.time,"sleep"):
+   self.assertTrue(self.c.change_wifi(0,"steering",True))
+   self.assertEqual(calls,["set","commit","wifi","bandsteering","wifi"])
  def test_write_guard_bridge_and_steering(self):
   self.assertTrue(self.c._wifi_controls(self.ifaces,self.radios,self.bridge,True)["wifi_24_profile_writable"])
   self.assertFalse(self.c._wifi_controls(self.ifaces,self.radios,self.bridge,False)["wifi_24_profile_writable"])

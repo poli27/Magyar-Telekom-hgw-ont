@@ -290,6 +290,19 @@ class NonblockingImportsTests(unittest.IsolatedAsyncioTestCase):
 
 
 class DispatchTests(unittest.IsolatedAsyncioTestCase):
+    async def test_exact_reset_word_before_model_dispatch(self):
+        class Options(Flow):
+            async def async_step_factory_reset(self,user_input=None):
+                if user_input is not None:return {"submitted":True}
+                return self.async_show_form(step_id="factory_reset",data_schema=cfg.vol.Schema({cfg.vol.Required("ack"):bool}))
+        for model in cfg.OPTIONS:
+            flow=cfg._namespaced_options(Options,model)()
+            for word in (None,"reset","RESET "):
+                form=await flow.async_step_factory_reset({"ack":True,"reset_word":word})
+                self.assertIn("reset_word",form["errors"])
+                self.assertIn("reset_word",{k.key for k in form["data_schema"].schema})
+            self.assertTrue((await flow.async_step_factory_reset({"ack":True,"reset_word":"RESET"}))["submitted"])
+
     async def test_setup_unload_per_entry(self):
         a,b=entry("kaon_pg2380g"),entry("technicolor_fga2233",identifier="another001",host="192.168.10.2")
         handlers={e.data["modem_model"]:types.SimpleNamespace(async_setup_entry=AsyncMock(return_value=True),async_unload_entry=AsyncMock(return_value=True)) for e in (a,b)}
@@ -882,7 +895,7 @@ class ReachabilityTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("reachability_"+status,d["step"])
                 self.assertIn("reachability",d["step"]["reachability_"+status]["menu_options"])
             self.assertIn("reachability",d["step"]["discovery_empty"]["menu_options"])
-        text=(ROOT/"README.md").read_text()
+        text=(ROOT/"README.md").read_text(encoding="utf-8")+(ROOT/"UTMUTATO.md").read_text(encoding="utf-8")
         self.assertNotIn("optikai ONT PPPoE/bridge",text)
         self.assertIn("Optikai ONT PPPoE passthrough",text)
 

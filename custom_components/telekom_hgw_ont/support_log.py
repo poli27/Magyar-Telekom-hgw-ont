@@ -12,7 +12,7 @@ import ssl
 from .registry import DOMAIN, MODELS, entry_model
 
 # Keep in step with the manifest at release. No file read on HA event loop.
-VERSION = "0.1.6"
+VERSION = "0.1.7"
 KEY = f"{DOMAIN}.support_log"
 MAX_EVENTS = 128
 MAX_ENTRIES = 64
@@ -74,12 +74,28 @@ def _rings(hass):
     if not isinstance(getattr(hass,"data",None),dict):return None
     return hass.data.setdefault(KEY,OrderedDict())
 
-def record(hass,entry,stage,reason):
+def operation_name(stage,args,kwargs):
+    if stage=="wifi":
+        field=kwargs.get("field",args[1] if len(args)>1 else None)
+        band=kwargs.get("band",args[0] if args else None)
+        if field=="steering":return "band_steering"
+        if field in ("radio","password","ssid","security") and type(band) is int and band in (0,1,2):
+            return "wifi_"+field+"_"+("24","5","6")[band]
+    if stage=="maintenance":
+        action=kwargs.get("action",args[0] if args else None)
+        if action in ("system_reset","system_reboot"):return "factory_reset" if action=="system_reset" else "reboot"
+    return None
+
+OPERATIONS=frozenset({"factory_reset","reboot","band_steering","wifi_shared_password"}|
+                     {"wifi_"+f+"_"+b for f in ("radio","password","ssid","security") for b in ("24","5","6")})
+
+def record(hass,entry,stage,reason,operation=None):
     """Entry isolation: keys stay internal, never appear in export."""
     try:
         model=entry_model(entry);item=event(stage,reason,model)
         rings=_rings(hass)
         if item is None or rings is None:return
+        if operation in OPERATIONS:item["operation"]=operation
         key=entry.entry_id
         if key not in rings:
             if len(rings)>=MAX_ENTRIES:rings.popitem(last=False)
@@ -114,14 +130,15 @@ def log_operation(stage):
         @wraps(fn)
         async def wrapper(self,*args,**kwargs):
             entry=getattr(self,"entry",None) or getattr(self,"config_entry",None)
+            operation=operation_name(stage,args,kwargs)
             try:
                 result=await fn(self,*args,**kwargs)
             except Exception as err:
-                record(self.hass,entry,stage,classify(err));raise
+                record(self.hass,entry,stage,classify(err),operation);raise
             reason="success"
             if result is False or isinstance(result,str) and result in ("unavailable","failed","rejected","unknown","uncertain"):
                 reason="not_applied" if result in (False,"failed","rejected") else "unavailable" if result=="unavailable" else "unconfirmed"
-            record(self.hass,entry,stage,reason)
+            record(self.hass,entry,stage,reason,operation)
             return result
         return wrapper
     return decorate

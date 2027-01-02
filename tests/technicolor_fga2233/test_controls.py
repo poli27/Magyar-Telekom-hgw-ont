@@ -136,6 +136,14 @@ class TestControls(unittest.TestCase):
         self.assertEqual(m.saves,1)
         self.assertFalse(m._logged_in)
         self.assertIsNone(m._session_key)
+    def test_enable_steering_with_disabled_radios(self):
+        m=Fake()
+        m.steering=False
+        for v in m.values:v["admin_state"]="0"
+        self.assertEqual(m.change_wifi(0,"steering",True),"verified")
+        self.assertEqual(m.saves,2)
+        self.assertTrue(all(v["admin_state"]=="1" for v in m.values))
+
     def test_password_security_and_steering(self):
         m=Fake()
         with self.assertRaises(api.FormUnavailable):

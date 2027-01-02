@@ -332,7 +332,8 @@
           "sagemcom_fast3896__dmz": "DMZ",
           "sagemcom_fast3896__guest24_ssid": "Guest Wi-Fi 2.4 GHz name",
           "sagemcom_fast3896__guest5_ssid": "Guest Wi-Fi 5 GHz name",
-          "sagemcom_fast3896__reconnect": "Reconnect / current credentials"
+          "sagemcom_fast3896__reconnect": "Reconnect / current credentials",
+          "sagemcom_fast3896__shared_password": "Shared Wi-Fi password"
         }
       },
       "sagemcom_fast3896__polling": {
@@ -396,7 +397,7 @@
       },
       "sagemcom_fast3896__band_steering": {
         "title": "Band Steering",
-        "description": "Enabling may synchronize the Wi-Fi bands and disconnect clients.",
+        "description": "Enabling may synchronize the Wi-Fi bands and disconnect clients. Enabling Band Steering also turns on both supported Wi-Fi bands.",
         "data": {
           "new_value": "Band Steering enabled",
           "confirm": "I confirm I want to change this setting"
@@ -406,7 +407,8 @@
         "title": "Factory reset",
         "description": "WARNING: This is not a reboot. Custom Wi-Fi, admin and internet settings may be cleared. Internet and telephone connectivity may be interrupted. This cannot be undone.",
         "data": {
-          "confirm": "I understand that all custom settings will be erased."
+          "confirm": "I understand that all custom settings will be erased.",
+          "reset_word": "Type RESET to erase all settings"
         }
       },
       "sagemcom_fast3896__port_forward": {
@@ -520,7 +522,7 @@
       },
       "technicolor_fga2233__wifi_24": {
         "title": "Wi-Fi 2.4 GHz settings",
-        "description": "Select a supported setting. Band Steering combines the 2.4 and 5 GHz profiles.",
+        "description": "Select a supported setting. Band Steering combines the 2.4 and 5 GHz profiles. Enabling Band Steering also turns on both supported Wi-Fi bands.",
         "data": {
           "setting": "Setting"
         }
@@ -551,7 +553,8 @@
         "title": "WARNING: factory reset",
         "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
         "data": {
-          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it.",
+          "reset_word": "Type RESET to erase all settings"
         }
       },
       "technicolor_fga2233__reconnect": {
@@ -644,7 +647,8 @@
         "title": "WARNING: factory reset",
         "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
         "data": {
-          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it.",
+          "reset_word": "Type RESET to erase all settings"
         }
       },
       "vantiva_fga2235__reconnect": {
@@ -706,7 +710,7 @@
       },
       "kaon_cg3000__wifi_24": {
         "title": "Wi-Fi 2.4 GHz settings",
-        "description": "Select a supported setting. Band Steering combines the 2.4 and 5 GHz profiles. Only the verified WPA2-Personal (PSK2/AES) mode is supported.",
+        "description": "Select a supported setting. Band Steering combines the 2.4 and 5 GHz profiles. Only the verified WPA2-Personal (PSK2/AES) mode is supported. Enabling Band Steering also turns on both supported Wi-Fi bands.",
         "data": {
           "setting": "Setting"
         }
@@ -737,7 +741,8 @@
         "title": "WARNING: factory reset",
         "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
         "data": {
-          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it.",
+          "reset_word": "Type RESET to erase all settings"
         }
       },
       "kaon_cg3000__reconnect": {
@@ -834,7 +839,7 @@
       },
       "kaon_cg3006__wifi_24": {
         "title": "Wi-Fi 2.4 GHz settings",
-        "description": "Independent 2.4/5 GHz profiles can be edited in router mode only, after disabling Band Steering. WPA2, WPA3 and mixed WPA2/WPA3 modes are supported while preserving the valid password. Steering may rename SSIDs and requires compatible credentials and encryption. Use wired access.",
+        "description": "Independent 2.4/5 GHz profiles can be edited in router mode only, after disabling Band Steering. WPA2, WPA3 and mixed WPA2/WPA3 modes are supported while preserving the valid password. Steering may rename SSIDs and requires compatible credentials and encryption. Use wired access. Enabling Band Steering also turns on both supported Wi-Fi bands.",
         "data": {
           "setting": "Setting"
         }
@@ -865,7 +870,8 @@
         "title": "WARNING: factory reset",
         "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
         "data": {
-          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it.",
+          "reset_word": "Type RESET to erase all settings"
         }
       },
       "kaon_cg3006__reconnect": {
@@ -941,7 +947,8 @@
         "title": "WARNING: factory reset",
         "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
         "data": {
-          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it.",
+          "reset_word": "Type RESET to erase all settings"
         }
       },
       "kaon_pg2380g__reconnect": {
@@ -1108,7 +1115,8 @@
         "title": "WARNING: factory reset",
         "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details. EXPERIMENTAL: the lab firmware web interface became unreachable both during changes and spontaneously. The command outcome may be unconfirmed. Use a wired supervised local connection. No automatic mutation retry.",
         "data": {
-          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it.",
+          "reset_word": "Type RESET to erase all settings"
         }
       },
       "kaon_pg2390g__reconnect": {
@@ -1261,7 +1269,8 @@
         "title": "WARNING: factory reset",
         "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
         "data": {
-          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it.",
+          "reset_word": "Type RESET to erase all settings"
         }
       },
       "sagemcom_fast5670__reconnect": {
@@ -1407,7 +1416,8 @@
         "title": "WARNING: factory reset",
         "description": "Factory resetting {host} can erase all custom settings, including Wi-Fi, admin credentials, forwarding and ISP connection configuration. This may disconnect the network and cannot be undone. HA stops polling after submission. After checking and reconfiguring the device, choose Reconnect / new login details.",
         "data": {
-          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it."
+          "ack": "I understand the factory reset can erase the entire configuration, and explicitly request it.",
+          "reset_word": "Type RESET to erase all settings"
         }
       },
       "sagemcom_fast5655v2__reconnect": {
@@ -1543,6 +1553,14 @@
         "data": {
           "approve": "Approve"
         }
+      },
+      "sagemcom_fast3896__shared_password": {
+        "title": "Shared Wi-Fi password",
+        "description": "Network: {current_ssid}. Both bands will change. Use Ethernet and enter 8–63 printable ASCII characters. Test the new password afterwards.",
+        "data": {
+          "new_value": "New Wi-Fi password",
+          "confirm": "I confirm that I want to change this setting"
+        }
       }
     },
     "error": {
@@ -1594,7 +1612,16 @@
       "sagemcom_fast5655v2__cannot_connect": "Unable to reach the modem.",
       "sagemcom_fast5655v2__isolation_required": "Confirm the isolated and verified modem before connecting.",
       "sagemcom_fast5655v2__nat_invalid": "Invalid rule details or destination not in local subnet.",
-      "sagemcom_fast5655v2__dmz_invalid": "Invalid destination. Only another private IPv4 host on the local subnet is allowed."
+      "sagemcom_fast5655v2__dmz_invalid": "Invalid destination. Only another private IPv4 host on the local subnet is allowed.",
+      "sagemcom_fast3896__reset_word_required": "Enter RESET exactly.",
+      "technicolor_fga2233__reset_word_required": "Enter RESET exactly.",
+      "vantiva_fga2235__reset_word_required": "Enter RESET exactly.",
+      "kaon_cg3000__reset_word_required": "Enter RESET exactly.",
+      "kaon_cg3006__reset_word_required": "Enter RESET exactly.",
+      "kaon_pg2380g__reset_word_required": "Enter RESET exactly.",
+      "kaon_pg2390g__reset_word_required": "Enter RESET exactly.",
+      "sagemcom_fast5670__reset_word_required": "Enter RESET exactly.",
+      "sagemcom_fast5655v2__reset_word_required": "Enter RESET exactly."
     },
     "abort": {
       "sagemcom_fast3896__wifi_router_only": "Wi-Fi settings are available only in positively verified router mode. Nothing changes in bridge or unknown mode.",

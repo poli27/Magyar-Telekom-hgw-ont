@@ -1,5 +1,13 @@
 # Változásnapló
 
+## 0.1.7
+
+- A Band Steering bekapcsolása előtt a CG3006 (1.01.41), az FGA2233 és az F@st 3896 támogatott felületén a kikapcsolt rádiók visszakapcsolnak. A CG3000 a két fő Wi-Fi-hálózatot együtt engedélyezi. A mentést állapotellenőrzés követi. Megszakításkor egy rádió már bekapcsolva maradhat. Ellenőrizd az állapotot.
+- Az F@st 3896 ellenőrzött firmware-én aktív Band Steering mellett a közös Wi-Fi-jelszó módosítható. A modem nyugtázását követően próbáld ki a csatlakozást.
+- A gyári visszaállításhoz a megerősítés mellett a RESET szó beírása is szükséges.
+- A szűrt hibanapló az érintett Wi-Fi-műveletet is jelzi. A KAON kábelmodem-verzió külön mezőt kapott.
+- A változásokat szimulált modemválaszokkal teszteltük. Az új vezérléseket vezetékes kapcsolatról próbáld ki.
+
 ## 0.1.6
 - Kaon PG2380G (MT-MD6-t12): az új firmware natív bejelentkezése és az eszközazonosítás támogatása. A 2026-12-31-i közösségi hardverteszten a csatlakozás sikeres volt.
 - Ennél a firmware-nél a modell, firmware és üzemidő olvasható; a beállításmódosítások nem részei a kiadásnak. A korábbi firmware-ek támogatása változatlan.

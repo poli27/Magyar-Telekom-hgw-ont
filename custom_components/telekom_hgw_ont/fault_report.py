@@ -11,7 +11,7 @@ import unicodedata
 from .dashboard_data import freshness
 from .diagnostics import safe_technical_values, safe_channel_rows, _STATUSES
 from .registry import DOMAIN, MODELS, entry_model
-from .support_log import VERSION, history, STAGES, REASONS
+from .support_log import VERSION, history, STAGES, REASONS, OPERATIONS
 
 RECIPIENT = "ugyfelszolgalat@telekom.hu"
 ONLINE_REPORT = "https://www.telekom.hu/lakossagi/ugyintezes/problemam-van"
@@ -158,7 +158,7 @@ def build_report(hass, entry, *, contact=None, now=None):
              "Hiba leírása és kezdete: [Kérlek, egészítsd ki ezt a mezőt!]", "",
              "Műszaki adatok (Home Assistant, helyi modemlekérdezés):",
              f"Eszköz: {MODELS[model]}",
-             f"Firmware: {technical.get('firmware') or technical.get('software_version') or 'nem áll rendelkezésre'}",
+             f"Firmware: {technical.get('cm_software_version') or technical.get('firmware') or technical.get('software_version') or 'nem áll rendelkezésre'}",
              f"Integráció: {VERSION}",
              f"Jelentés készítése (UTC): {now.astimezone(timezone.utc).isoformat(timespec='seconds')}",
              f"Utolsó sikeres lekérdezés (UTC): {_display(measurement_time)}",
@@ -216,7 +216,9 @@ def build_report(hass, entry, *, contact=None, now=None):
                 and item.get("reason") in REASONS and isinstance(item.get("code"), str)
                 and re.fullmatch(r"HGW-1(?:0[1-9]|1[0-8])", item["code"])
                 and (stamp := _timestamp(item.get("timestamp")))):
-            errors.append(f"{stamp}: {item['code']} ({item['stage']}/{item['reason']})")
+            operation=item.get("operation")
+            scope=operation if operation in OPERATIONS else item["stage"]
+            errors.append(f"{stamp}: {item['code']} ({scope}/{item['reason']})")
     if errors:
         lines.extend(["", "Legutóbbi helyi integrációs hibák (nem szolgáltatói hibakódok):", *errors[-20:]])
     if contact is not None:

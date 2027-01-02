@@ -168,8 +168,34 @@ class NativeModeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await client.async_set_wifi_profile("wifi24","ssid","New example"),"applied")
             self.assertEqual(await client.async_set_wifi_advanced("wifi24","security","WPA2_WPA3_PERSONAL",True),"applied")
             self.assertEqual(await client.async_set_wifi_advanced("wifi24","steering",True,True),"applied")
-        self.assertEqual(len(client.writes),4)
+        self.assertEqual(len(client.writes),5)
+        self.assertEqual(client.writes[-2]["xpath"],RADIO24)
+        self.assertIs(client.writes[-2]["parameters"]["value"],True)
         self.assertEqual(client.writes[0]["xpath"],RADIO24)
+    async def test_do_not_enable_steering_after_failed_radio_readback(self):
+        c=NativeClient(False,"routed")
+        c.raw[RADIO5]=False
+        actual=c._post
+        async def ignore_write(actions,priority=False):
+            response=await actual(actions,priority)
+            c.raw[RADIO5]=False
+            return response
+        c._post=ignore_write
+        with patch.object(api.asyncio,"sleep",AsyncMock()):
+            self.assertEqual(await c.async_set_wifi_advanced("wifi24","steering",True,True),"uncertain")
+        self.assertEqual([w["xpath"] for w in c.writes],[RADIO5])
+
+    async def test_shared_password_requires_matching_active_profiles(self):
+        c=NativeClient(False,"routed")
+        c.raw[n.STEERING_PATHS[0]]=True
+        self.assertEqual(await c.async_set_wifi_profile("shared","password","DummySecret123"),"unavailable")
+        self.assertEqual(c.writes,[])
+        c.raw[n.NETWORK_PATHS["wifi5_ssid"]]=c.raw[n.NETWORK_PATHS["wifi24_ssid"]]
+        with patch.object(api.asyncio,"sleep",AsyncMock()):
+            self.assertEqual(await c.async_set_wifi_profile("shared","password","DummySecret123"),"password_acknowledged")
+        self.assertEqual(len({w["xpath"] for w in c.writes}),2)
+        self.assertTrue(all(w["xpath"].endswith("/KeyPassphrase") for w in c.writes))
+
     async def test_password_unknown_firmware_active_steering_block(self):
         c=NativeClient(False,"routed")
         self.assertEqual(await c.async_set_wifi_profile("wifi24","password","DummySecret123"),"unavailable")

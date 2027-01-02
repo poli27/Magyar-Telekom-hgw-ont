@@ -176,7 +176,8 @@ class KaonWifiForm:
             wlan["status"]=wanted
         elif field=="steering":
             if band!=0 or type(wanted) is not bool:raise WifiError()
-            if self.steering()==wanted:return False
+            if self.steering()==wanted:
+                if not wanted or all(self.wlan(i)["status"] for i in (0,1)):return False
             # Native GUI normalizes 2.4 GHz SSID when toggling steering.
             if wanted and (self.wlan(0)["enc-method"]!=self.wlan(1)["enc-method"]
                     or self.current_key(0) is None or self.current_key(0)!=self.current_key(1)):
@@ -186,6 +187,8 @@ class KaonWifiForm:
             v=self.wlan(1)["ssid"] if wanted else self.wlan(0)["ssid"]+"-2.4GHz"
             if not valid_ssid(v):raise WifiError()
             self.wlan(0)["ssid"]=v
+            if wanted:
+                for i in (0,1):self.wlan(i)["status"]=True
             self.body["band-steering"]=wanted
         elif field=="ssid":
             if not valid_ssid(wanted) or not self.profile(band):raise WifiError()

@@ -150,6 +150,13 @@ class TestKaon(unittest.TestCase):
         with self.assertRaises(api.FormUnavailable):m.change_wifi(0,"security","none")
         with self.assertRaises(api.FormUnavailable):m.change_wifi(1,"ssid","Forbidden")
         self.assertEqual(m.saves,3)
+    def test_enable_steering_restores_main_radios(self):
+        m=Fake()
+        m.change_wifi(0,"steering",False)
+        for band in ("2g","5g"):m.wifi[band]["wlans"][0]["status"]=False
+        self.assertEqual(m.change_wifi(0,"steering",True),"verified")
+        for band in ("2g","5g"):self.assertIs(m.wifi[band]["wlans"][0]["status"],True)
+
     def test_steering_and_incompatible_profile_block(self):
         m=Fake()
         self.assertEqual(m.change_wifi(0,"steering",False),"verified")

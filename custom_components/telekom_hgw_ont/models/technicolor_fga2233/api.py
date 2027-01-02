@@ -454,12 +454,31 @@ class FGA2233Client:
                 self.login()
                 try:
                     self._check_system()
+                    enabling=field=="steering" and wanted is True
+                    if enabling:
+                        first=WifiForm.parse(self._request("GET",WIFI[0]),WIFI[0])
+                        if first.values.get("band_steer_enabled")=="1":return "unchanged"
+                        if first.values.get("band_steer_enabled")!="0":raise FormError()
+                        second=WifiForm.parse(self._request("GET",WIFI[1]),WIFI[1])
+                        if not first.radio() or not second.radio():raise FormError()
+                        if second.change("radio",True):
+                            radio_body=second.payload(self._csrf,self._session_key)
+                            try:
+                                self._request("POST",WIFI[1],radio_body)
+                                time.sleep(1.5)
+                                if not WifiForm.parse(self._request("GET",WIFI[1]),WIFI[1]).matches("radio",True):
+                                    raise MutationUncertain("5 GHz radio not verified")
+                            except (OntError,FormError,ValueError):
+                                raise MutationUncertain("5 GHz radio not verified") from None
                     if band==1:
                         first=WifiForm.parse(self._request("GET",WIFI[0]),WIFI[0])
                         if first.values.get("band_steer_enabled")!="0":
                             raise FormError()
                     path=WIFI[band]
                     fresh=WifiForm.parse(self._request("GET",path),path)
+                    if enabling:
+                        if fresh.values.get("band_steer_enabled")!="0":raise MutationUncertain("Steering changed")
+                        fresh.change("radio",True)
                     if not fresh.change(field,wanted):
                         return "unchanged"
                     body=fresh.payload(self._csrf,self._session_key)
@@ -473,6 +492,10 @@ class FGA2233Client:
                         raise MutationUncertain("ONT did not verify save")
                     time.sleep(1.5)
                     check=WifiForm.parse(self._request("GET",path),path)
+                    if enabling:
+                        second=WifiForm.parse(self._request("GET",WIFI[1]),WIFI[1],snapshot=True)
+                        if not check.matches("radio",True) or not second.matches("radio",True):
+                            raise MutationUncertain("Both radios must be enabled")
                     if not check.matches(field,wanted):
                         raise MutationUncertain("ONT did not verify change")
                     return "verified"

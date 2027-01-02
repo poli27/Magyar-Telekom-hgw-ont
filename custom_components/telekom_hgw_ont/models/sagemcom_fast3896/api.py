@@ -608,6 +608,19 @@ class Fast3896Client:
                     path=VERIFIED_STEERING
                     current=await self._verified_steering_state()
                     if current is None:return "unavailable"
+                    if value:
+                        paths=[NETWORK_PATHS[key] for key in ("wifi24_enable","wifi5_enable")]
+                        states=[as_bool(await self._get_verified_optional(p)) for p in paths]
+                        if None in states:return "unavailable"
+                        for p,enabled in zip(paths,states):
+                            if enabled:continue
+                            if current:return "unavailable"
+                            submitted=True
+                            reply=await self._post([{"id":0,"method":"setValue","xpath":p,"parameters":{"value":True}}])
+                            if len(reply)!=1 or str(reply[0].get("id"))!="0" or reply[0].get("error",{}).get("description")!="XMO_NO_ERR":return "uncertain"
+                            await asyncio.sleep(.5)
+                            if as_bool(await self._get_verified_optional(p)) is not True:return "uncertain"
+                        if submitted and await self._verified_steering_state() is not False:return "uncertain"
                 if current == value:
                     return "unchanged"
                 submitted = True
@@ -616,6 +629,9 @@ class Fast3896Client:
                     return "uncertain"
                 await asyncio.sleep(.5)
                 back = await self._get_verified_optional(path)
+                if field=="steering" and value:
+                    for p in paths:
+                        if as_bool(await self._get_verified_optional(p)) is not True:return "uncertain"
                 return "applied" if (as_bool(back) if field == "steering" else back) == value else "uncertain"
             except Exception:
                 return "uncertain" if submitted else "unavailable"
@@ -631,8 +647,39 @@ class Fast3896Client:
             from network_data import wifi_profile_valid, NETWORK_PATHS, router_mode, as_bool
         else:
             from .network_data import wifi_profile_valid, NETWORK_PATHS, router_mode, as_bool
-        # Firmware acknowledges key writes but the new credential was not
-        # physically association-tested. Never submit unverified key changes.
+        # A separate operation prevents an old single-band form changing both bands.
+        if band=="shared" and field=="password":
+            if not wifi_profile_valid("wifi24",field,value):return "invalid_value"
+            if not self._worker:
+                try:return await self._run_worker("wifi_profile",band=band,profile_field=field,profile_value=value)
+                except Exception:return "uncertain"
+            async with self._lock:
+                submitted=False
+                try:
+                    await self._login()
+                    if not router_mode(*(await self._read_network_mode())):return "bridge_mode"
+                    if not await self._verified_control_identity() or await self._verified_steering_state() is not True:
+                        return "unavailable"
+                    names=[];modes=[];paths=[]
+                    for prefix in ("wifi24","wifi5"):
+                        names.append(await self._get_verified_optional(NETWORK_PATHS[prefix+"_ssid"]))
+                        path=NETWORK_PATHS[prefix+"_security"]
+                        modes.append(await self._get_verified_optional(path))
+                        paths.append(path.rsplit("/",1)[0]+"/KeyPassphrase")
+                    if not wifi_profile_valid("wifi24","ssid",names[0]) or names[0]!=names[1] or modes[0]!=modes[1] or modes[0] not in VERIFIED_MAIN_MODES:
+                        return "unavailable"
+                    submitted=True
+                    acts=await self._post([{"id":i,"method":"setValue","xpath":p,"parameters":{"value":value}} for i,p in enumerate(paths)])
+                    if len(acts)!=2 or any(str(act.get("id"))!=str(i) or act.get("error",{}).get("description")!="XMO_NO_ERR" for i,act in enumerate(acts)):
+                        return "uncertain"
+                    await asyncio.sleep(.5)
+                    if await self._verified_steering_state() is not True:return "uncertain"
+                    return "password_acknowledged"
+                except Exception:
+                    return "uncertain" if submitted else "unavailable"
+                finally:
+                    try:await self._logout()
+                    except Exception:pass
         if field=="password":return "unavailable"
         if not wifi_profile_valid(band, field, value):
             return "invalid_value"

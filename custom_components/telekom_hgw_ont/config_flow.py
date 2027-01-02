@@ -580,7 +580,37 @@ def _namespaced_options(cls,model):
                 return self.async_show_menu(step_id="init",menu_options=["reconnect"])
             return await super().async_step_init(user_input)
 
+        if model=="sagemcom_fast3896":
+            async def _tracked_wifi(self,step,operation,user_input):
+                result=await step(user_input)
+                if model=="sagemcom_fast3896" and user_input and user_input.get("confirm") is True:
+                    reason=result.get("reason","")
+                    status={"wifi_advanced_applied":"success","wifi_password_acknowledged":"success",
+                            "wifi_uncertain":"unconfirmed","wifi_router_only":"unavailable",
+                            "wifi_advanced_unavailable":"unavailable","wifi_unavailable":"unavailable"}
+                    code=status.get(reason.removeprefix(prefix),"invalid_input" if result.get("errors") else "unknown")
+                    record(self.hass,self.config_entry,"wifi",code,operation)
+                return result
+
+            async def async_step_band_steering(self,user_input=None):
+                return await self._tracked_wifi(super().async_step_band_steering,"band_steering",user_input)
+
+            async def async_step_shared_password(self,user_input=None):
+                return await self._tracked_wifi(super().async_step_shared_password,"wifi_shared_password",user_input)
+
+        async def async_step_factory_reset(self,user_input=None):
+            if user_input is not None and user_input.get("reset_word")!="RESET":
+                result=await super().async_step_factory_reset(None)
+                if result.get("data_schema") is not None:
+                    result["errors"]={"reset_word":prefix+"reset_word_required"}
+                return result
+            return await super().async_step_factory_reset(user_input)
+
         def async_show_form(self, *, step_id, errors=None, **kwargs):
+            if step_id=="factory_reset":
+                fields=dict(kwargs["data_schema"].schema)
+                fields[vol.Required("reset_word")]=str
+                kwargs["data_schema"]=vol.Schema(fields)
             return super().async_show_form(step_id=prefix+step_id,
                 errors={key:prefix+reason for key,reason in (errors or {}).items()},**kwargs)
 
