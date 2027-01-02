@@ -6,7 +6,7 @@
 - Az F@st 3896 ellenőrzött firmware-én aktív Band Steering mellett a közös Wi-Fi-jelszó módosítható. A modem nyugtázását követően próbáld ki a csatlakozást.
 - A gyári visszaállításhoz a megerősítés mellett a RESET szó beírása is szükséges.
 - A szűrt hibanapló az érintett Wi-Fi-műveletet is jelzi. A KAON kábelmodem-verzió külön mezőt kapott.
-- A változásokat szimulált modemválaszokkal teszteltük. Az új vezérléseket vezetékes kapcsolatról próbáld ki.
+- Az Android-alkalmazásban a funkciókat valódi modemeken próbáltuk ki. A Home Assistant-integráció módosításait automatizált tesztekkel, köztük szimulált modemválaszokkal ellenőriztük. Az új vezérléseket vezetékes kapcsolatról próbáld ki.
 
 ## 0.1.6
 - Kaon PG2380G (MT-MD6-t12): az új firmware natív bejelentkezése és az eszközazonosítás támogatása. A 2026-12-31-i közösségi hardverteszten a csatlakozás sikeres volt.
