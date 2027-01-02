@@ -8,7 +8,7 @@
 
 ## 0.1.7 – Wi-Fi és diagnosztika
 
-A [változásnapló](CHANGELOG.md) felsorolja a támogatott Band Steering műveleteket. Gyári visszaállításkor pipáld ki a megerősítést, és írd be pontosan a RESET szót. A művelet törölheti az egyéni beállításokat.
+A [változásnapló](CHANGELOG.md) felsorolja a támogatott Band Steering műveleteket.
 
 ## 0.1.6 – PG2380G firmware-támogatás
 

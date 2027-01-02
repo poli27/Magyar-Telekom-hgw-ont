@@ -4,7 +4,6 @@
 
 - A Band Steering bekapcsolása előtt a CG3006 (1.01.41), az FGA2233 és az F@st 3896 támogatott felületén a kikapcsolt rádiók visszakapcsolnak. A CG3000 a két fő Wi-Fi-hálózatot együtt engedélyezi. A mentést állapotellenőrzés követi. Megszakításkor egy rádió már bekapcsolva maradhat. Ellenőrizd az állapotot.
 - Az F@st 3896 ellenőrzött firmware-én aktív Band Steering mellett a közös Wi-Fi-jelszó módosítható. A modem nyugtázását követően próbáld ki a csatlakozást.
-- A gyári visszaállításhoz a megerősítés mellett a RESET szó beírása is szükséges.
 - A szűrt hibanapló az érintett Wi-Fi-műveletet is jelzi. A KAON kábelmodem-verzió külön mezőt kapott.
 - Az Android-alkalmazásban a funkciókat valódi modemeken próbáltuk ki. A Home Assistant-integráció módosításait automatizált tesztekkel, köztük szimulált modemválaszokkal ellenőriztük. Az új vezérléseket vezetékes kapcsolatról próbáld ki.
 
